@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyHub: Quizzes, Notes, and Flashcards</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-solid: #0284c7;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 600;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(234, 179, 8, 0.14);
+      color: var(--warn);
+      border: 1px solid rgba(234, 179, 8, 0.35);
+    }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, input, select, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      line-height: 1.4;
+    }
+    button {
+      cursor: pointer;
+      background: var(--panel);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+    button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent-solid);
+      border-color: var(--accent-solid);
+      color: #f8fafc;
+    }
+    button.primary:hover { background: #0369a1; border-color: #0369a1; }
+    button.danger { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    button.active { border-color: var(--accent); color: var(--accent); }
+    main { max-width: 1040px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h2, .card h3 { margin-top: 0; margin-bottom: 12px; font-weight: 600; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .col { display: flex; flex-direction: column; gap: 8px; }
+    .field { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .check-label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); font-size: 0.9rem; }
+    label { font-size: 0.85rem; color: var(--muted); }
+    .muted { color: var(--muted); font-size: 0.9rem; margin-top: 0; }
+    .hidden { display: none !important; }
+    .status {
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .status.ok { border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
+    .status.err { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .status.info { border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; display: flex; align-items: center; gap: 8px; margin-bottom: 0; }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(56, 189, 248, 0.3);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .quiz-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      margin-bottom: 12px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .quiz-item:last-child { margin-bottom: 0; }
+    .question-box {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      margin-bottom: 12px;
+    }
+    .option-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .option-label:hover { background: rgba(56, 189, 248, 0.08); }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">StudyHub</div>
+    <nav id="nav-tabs" class="hidden">
+      <button type="button" data-tab="quizzes" class="active">Quizzes</button>
+      <button type="button" data-tab="notes">Notes <span class="badge">WIP</span></button>
+      <button type="button" data-tab="flashcards">Flashcards <span class="badge">WIP</span></button>
+      <button type="button" data-tab="admin" id="admin-tab-btn" class="hidden">Admin</button>
+    </nav>
+    <div id="user-bar" class="row"></div>
+  </header>
+
+  <main>
+    <div id="global-status" class="status hidden" role="status"></div>
+
+    <!-- Auth Section -->
+    <section id="auth-section" class="grid-2">
+      <div class="card">
+        <h2>Sign in</h2>
+        <p class="muted">Demo accounts: <code>admin / Admin123!</code> or <code>alice / Member123!</code></p>
+        <form id="login-form" class="col">
+          <div class="field">
+            <label for="login-ident">Username or email</label>
+            <input id="login-ident" required placeholder="alice@studyhub.local" />
+          </div>
+          <div class="field">
+            <label for="login-pass">Password</label>
+            <input id="login-pass" type="password" required />
+          </div>
+          <button type="submit" class="primary">Sign in</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Create account</h2>
+        <p class="muted">New accounts start with the <code>member</code> role.</p>
+        <form id="register-form" class="col">
+          <div class="field">
+            <label for="reg-user">Username</label>
+            <input id="reg-user" required />
+          </div>
+          <div class="field">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" type="email" required placeholder="name@studyhub.local" />
+          </div>
+          <div class="field">
+            <label for="reg-pass">Password (at least 8 characters)</label>
+            <input id="reg-pass" type="password" required minlength="8" />
+          </div>
+          <button type="submit">Create account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Quizzes Tab -->
+    <section id="tab-quizzes" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Generate quiz</h3>
+          <form id="glm-form" class="col">
+            <div class="field">
+              <label for="glm-topic">Topic</label>
+              <input id="glm-topic" required placeholder="Go concurrency, HTTP security" />
+            </div>
+            <div class="row">
+              <div class="field">
+                <label for="glm-diff">Difficulty</label>
+                <select id="glm-diff">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="glm-count">Questions (1 to 10)</label>
+                <input id="glm-count" type="number" min="1" max="10" value="5" />
+              </div>
+            </div>
+            <label class="check-label"><input id="glm-public" type="checkbox" /> Make quiz public</label>
+            <button type="submit" class="primary" id="glm-btn">Generate quiz</button>
+            <div id="glm-generating" class="status info hidden" role="status">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="glm-generating-text">Generating quiz...</span>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Create quiz</h3>
+          <form id="manual-form" class="col">
+            <div class="field">
+              <label for="man-title">Title</label>
+              <input id="man-title" required />
+            </div>
+            <div class="row">
+              <div class="field">
+                <label for="man-topic">Topic</label>
+                <input id="man-topic" required />
+              </div>
+              <div class="field">
+                <label for="man-diff">Difficulty</label>
+                <select id="man-diff">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+            </div>
+            <label class="check-label"><input id="man-public" type="checkbox" /> Make quiz public</label>
+            <div id="man-questions"></div>
+            <div class="row">
+              <button type="button" id="add-q-btn">Add question</button>
+              <button type="submit" class="primary">Save quiz</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+          <h3 style="margin-bottom:0;">Quizzes</h3>
+          <button type="button" id="refresh-quizzes-btn">Refresh</button>
+        </div>
+        <div id="quiz-list"></div>
+      </div>
+
+      <div id="quiz-runner-card" class="card hidden"></div>
+    </section>
+
+    <!-- Notes Tab (WIP) -->
+    <section id="tab-notes" class="hidden">
+      <div class="card">
+        <h2>Notes <span class="badge">WIP</span></h2>
+        <p class="muted">The <code>notes</code> table is migrated. Requests to <code>/api/notes</code> return <code>501 Not Implemented</code> while Member 2 builds this feature.</p>
+        <button type="button" id="probe-notes-btn">Check /api/notes</button>
+        <pre id="notes-wip-out" class="muted"></pre>
+      </div>
+    </section>
+
+    <!-- Flashcards Tab (WIP) -->
+    <section id="tab-flashcards" class="hidden">
+      <div class="card">
+        <h2>Flashcards <span class="badge">WIP</span></h2>
+        <p class="muted">The <code>flashcard_decks</code> and <code>flashcards</code> tables are migrated. Requests to <code>/api/flashcards</code> return <code>501 Not Implemented</code> while Member 3 builds this feature.</p>
+        <button type="button" id="probe-fc-btn">Check /api/flashcards</button>
+        <pre id="fc-wip-out" class="muted"></pre>
+      </div>
+    </section>
+
+    <!-- Admin Tab -->
+    <section id="tab-admin" class="hidden">
+      <div class="card">
+        <h3>User roles</h3>
+        <div id="admin-users-table"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = { user: null, csrfToken: '', activeTab: 'quizzes' };
+
+    function showStatus(msg, isErr = false) {
+      const el = document.getElementById('global-status');
+      el.textContent = msg;
+      el.className = 'status ' + (isErr ? 'err' : 'ok');
+    }
+
+    function clearStatus() {
+      const el = document.getElementById('global-status');
+      el.className = 'status hidden';
+      el.textContent = '';
+    }
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      if (state.csrfToken && opts.method && opts.method !== 'GET') {
+        headers['X-CSRF-Token'] = state.csrfToken;
+      }
+      const res = await fetch(path, Object.assign({ credentials: 'same-origin' }, opts, { headers }));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || ('HTTP ' + res.status));
+      return data;
+    }
+
+    function renderUserBar() {
+      const bar = document.getElementById('user-bar');
+      bar.replaceChildren();
+      const nav = document.getElementById('nav-tabs');
+      const authSec = document.getElementById('auth-section');
+      const adminBtn = document.getElementById('admin-tab-btn');
+
+      if (!state.user) {
+        nav.classList.add('hidden');
+        authSec.classList.remove('hidden');
+        ['quizzes', 'notes', 'flashcards', 'admin'].forEach(t => document.getElementById('tab-' + t).classList.add('hidden'));
+        return;
+      }
+
+      nav.classList.remove('hidden');
+      authSec.classList.add('hidden');
+      adminBtn.classList.toggle('hidden', state.user.role !== 'admin');
+
+      const info = document.createElement('span');
+      info.className = 'muted';
+      info.style.margin = '0';
+      info.textContent = state.user.username + ' (' + state.user.role + ')';
+      const outBtn = document.createElement('button');
+      outBtn.type = 'button';
+      outBtn.textContent = 'Log out';
+      outBtn.onclick = async () => {
+        await api('/api/auth/logout', { method: 'POST' });
+        state.user = null;
+        state.csrfToken = '';
+        renderUserBar();
+        showStatus('Logged out.');
+      };
+      bar.append(info, outBtn);
+      switchTab(state.activeTab === 'admin' && state.user.role !== 'admin' ? 'quizzes' : state.activeTab);
+    }
+
+    function switchTab(name) {
+      state.activeTab = name;
+      document.querySelectorAll('#nav-tabs button').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === name);
+      });
+      ['quizzes', 'notes', 'flashcards', 'admin'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+      });
+      if (name === 'quizzes') loadQuizzes();
+      if (name === 'admin') loadAdminUsers();
+    }
+
+    document.querySelectorAll('#nav-tabs button').forEach(b => {
+      b.addEventListener('click', () => switchTab(b.dataset.tab));
+    });
+
+    async function checkSession() {
+      try {
+        const data = await api('/api/auth/me');
+        state.user = data.user;
+        state.csrfToken = data.csrf_token || '';
+      } catch {
+        state.user = null;
+      }
+      renderUserBar();
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus();
+      try {
+        const data = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            identifier: document.getElementById('login-ident').value,
+            password: document.getElementById('login-pass').value,
+          }),
+        });
+        state.user = data.user;
+        state.csrfToken = data.csrf_token;
+        renderUserBar();
+        showStatus('Signed in as ' + data.user.username);
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus();
+      try {
+        await api('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('reg-user').value,
+            email: document.getElementById('reg-email').value,
+            password: document.getElementById('reg-pass').value,
+          }),
+        });
+        showStatus('Account registered. Sign in on the left.');
+        e.target.reset();
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    });
+
+    // Manual Quiz Builder
+    function addManualQuestionRow() {
+      const wrap = document.getElementById('man-questions');
+      const idx = wrap.children.length + 1;
+      const box = document.createElement('div');
+      box.className = 'question-box col';
+
+      const pField = document.createElement('div');
+      pField.className = 'field';
+      const pLbl = document.createElement('label');
+      pLbl.htmlFor = 'mq_p_' + idx;
+      pLbl.textContent = 'Question ' + idx;
+      const pInput = document.createElement('input');
+      pInput.id = 'mq_p_' + idx;
+      pInput.required = true;
+      pInput.className = 'mq-prompt';
+      pField.append(pLbl, pInput);
+
+      const optsGrid = document.createElement('div');
+      optsGrid.className = 'grid-2';
+      for (let i = 0; i < 4; i++) {
+        const oField = document.createElement('div');
+        oField.className = 'field';
+        const oLbl = document.createElement('label');
+        oLbl.htmlFor = 'mq_o_' + idx + '_' + i;
+        oLbl.textContent = 'Option ' + (i + 1);
+        const o = document.createElement('input');
+        o.id = 'mq_o_' + idx + '_' + i;
+        o.required = true;
+        o.className = 'mq-opt';
+        oField.append(oLbl, o);
+        optsGrid.appendChild(oField);
+      }
+
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const cField = document.createElement('div');
+      cField.className = 'field';
+      const cLbl = document.createElement('label');
+      cLbl.htmlFor = 'mq_c_' + idx;
+      cLbl.textContent = 'Correct answer';
+      const sel = document.createElement('select');
+      sel.id = 'mq_c_' + idx;
+      sel.className = 'mq-corr';
+      ['Option 1', 'Option 2', 'Option 3', 'Option 4'].forEach((lbl, i) => {
+        const op = document.createElement('option');
+        op.value = String(i);
+        op.textContent = lbl;
+        sel.appendChild(op);
+      });
+      cField.append(cLbl, sel);
+
+      const eField = document.createElement('div');
+      eField.className = 'field';
+      const eLbl = document.createElement('label');
+      eLbl.htmlFor = 'mq_e_' + idx;
+      eLbl.textContent = 'Explanation (optional)';
+      const exp = document.createElement('input');
+      exp.id = 'mq_e_' + idx;
+      exp.className = 'mq-exp';
+      eField.append(eLbl, exp);
+
+      row.append(cField, eField);
+      box.append(pField, optsGrid, row);
+      wrap.appendChild(box);
+    }
+
+    document.getElementById('add-q-btn').addEventListener('click', addManualQuestionRow);
+    addManualQuestionRow();
+
+    document.getElementById('manual-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus();
+      const boxes = document.querySelectorAll('#man-questions .question-box');
+      const questions = Array.from(boxes).map(b => ({
+        prompt: b.querySelector('.mq-prompt').value,
+        options: Array.from(b.querySelectorAll('.mq-opt')).map(o => o.value),
+        correct_index: Number(b.querySelector('.mq-corr').value),
+        explanation: b.querySelector('.mq-exp').value,
+      }));
+      try {
+        const data = await api('/api/quizzes', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: document.getElementById('man-title').value,
+            topic: document.getElementById('man-topic').value,
+            difficulty: document.getElementById('man-diff').value,
+            is_public: document.getElementById('man-public').checked,
+            questions,
+          }),
+        });
+        showStatus('Saved quiz: ' + data.quiz.title);
+        e.target.reset();
+        document.getElementById('man-questions').replaceChildren();
+        addManualQuestionRow();
+        loadQuizzes();
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    });
+
+    // Quiz Generator
+    document.getElementById('glm-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus();
+      const topic = document.getElementById('glm-topic').value.trim();
+      const btn = document.getElementById('glm-btn');
+      const genBox = document.getElementById('glm-generating');
+      const genText = document.getElementById('glm-generating-text');
+      btn.disabled = true;
+      btn.textContent = 'Generating...';
+      genText.textContent = `Generating quiz on "${topic}"...`;
+      genBox.classList.remove('hidden');
+      showStatus(`Generating quiz on "${topic}"...`);
+      try {
+        const data = await api('/api/quizzes/generate', {
+          method: 'POST',
+          body: JSON.stringify({
+            topic,
+            difficulty: document.getElementById('glm-diff').value,
+            num_questions: Number(document.getElementById('glm-count').value),
+            is_public: document.getElementById('glm-public').checked,
+            save: true,
+          }),
+        });
+        showStatus('Generated quiz: ' + data.quiz.title + (data.generated_by ? ' (' + data.generated_by + ')' : ''));
+        await loadQuizzes();
+        openQuizRunner(data.quiz.id);
+      } catch (err) {
+        showStatus(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Generate quiz';
+        genBox.classList.add('hidden');
+      }
+    });
+
+    async function loadQuizzes() {
+      const list = document.getElementById('quiz-list');
+      list.replaceChildren();
+      try {
+        const data = await api('/api/quizzes');
+        if (!data.quizzes.length) {
+          const p = document.createElement('p');
+          p.className = 'muted';
+          p.textContent = 'No quizzes yet. Generate or create one above.';
+          list.appendChild(p);
+          return;
+        }
+        data.quizzes.forEach(q => {
+          const item = document.createElement('div');
+          item.className = 'quiz-item';
+
+          const left = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = q.title;
+          const meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.style.margin = '0';
+          meta.textContent = `${q.topic}, ${q.difficulty}, ${q.question_count} questions (by ${q.owner_username}${q.is_public ? ', public' : ''})`;
+          left.append(title, meta);
+
+          const actions = document.createElement('div');
+          actions.className = 'row';
+          const takeBtn = document.createElement('button');
+          takeBtn.type = 'button';
+          takeBtn.className = 'primary';
+          takeBtn.textContent = 'Take quiz';
+          takeBtn.onclick = () => openQuizRunner(q.id);
+          actions.appendChild(takeBtn);
+
+          if (state.user && (state.user.role === 'admin' || state.user.id === q.user_id)) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'danger';
+            delBtn.textContent = 'Delete';
+            delBtn.onclick = async () => {
+              if (!confirm('Delete quiz "' + q.title + '"?')) return;
+              try {
+                await api('/api/quizzes/' + q.id, { method: 'DELETE' });
+                showStatus('Deleted quiz.');
+                document.getElementById('quiz-runner-card').classList.add('hidden');
+                loadQuizzes();
+              } catch (err) {
+                showStatus(err.message, true);
+              }
+            };
+            actions.appendChild(delBtn);
+          }
+          item.append(left, actions);
+          list.appendChild(item);
+        });
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+
+    document.getElementById('refresh-quizzes-btn').addEventListener('click', loadQuizzes);
+
+    async function openQuizRunner(id) {
+      const card = document.getElementById('quiz-runner-card');
+      card.replaceChildren();
+      card.classList.remove('hidden');
+      try {
+        const data = await api('/api/quizzes/' + id);
+        const qz = data.quiz;
+
+        const h = document.createElement('h3');
+        h.textContent = qz.title + ' (' + qz.difficulty + ')';
+        const form = document.createElement('form');
+
+        qz.questions.forEach((q, qi) => {
+          const box = document.createElement('div');
+          box.className = 'question-box';
+          const qp = document.createElement('div');
+          qp.style.fontWeight = '600';
+          qp.style.marginBottom = '8px';
+          qp.textContent = (qi + 1) + '. ' + q.prompt;
+          box.appendChild(qp);
+
+          q.options.forEach((opt, oi) => {
+            const lbl = document.createElement('label');
+            lbl.className = 'option-label';
+            const rad = document.createElement('input');
+            rad.type = 'radio';
+            rad.name = 'q_' + qi;
+            rad.value = String(oi);
+            rad.required = true;
+            const span = document.createElement('span');
+            span.textContent = opt;
+            lbl.append(rad, span);
+            box.appendChild(lbl);
+          });
+          form.appendChild(box);
+        });
+
+        const submitBtn = document.createElement('button');
+        submitBtn.type = 'submit';
+        submitBtn.className = 'primary';
+        submitBtn.textContent = 'Check answers';
+        form.appendChild(submitBtn);
+
+        const resultDiv = document.createElement('div');
+        resultDiv.style.marginTop = '16px';
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const answers = qz.questions.map((_, qi) => {
+            const checked = form.querySelector('input[name="q_' + qi + '"]:checked');
+            return checked ? Number(checked.value) : -1;
+          });
+          try {
+            const res = await api('/api/quizzes/' + id + '/attempt', {
+              method: 'POST',
+              body: JSON.stringify({ answers }),
+            });
+            resultDiv.replaceChildren();
+            const summary = document.createElement('div');
+            summary.className = 'status ok';
+            summary.textContent = `Score: ${res.score} / ${res.total}`;
+            resultDiv.appendChild(summary);
+
+            res.review.forEach((rv, i) => {
+              const p = document.createElement('p');
+              p.className = 'muted';
+              p.textContent = `Q${i + 1}: ${rv.is_correct ? 'Correct' : 'Incorrect (correct option #' + (rv.correct_index + 1) + ')'}${rv.explanation ? '. ' + rv.explanation : ''}`;
+              resultDiv.appendChild(p);
+            });
+          } catch (err) {
+            showStatus(err.message, true);
+          }
+        });
+
+        card.append(h, form, resultDiv);
+        card.scrollIntoView({ behavior: 'smooth' });
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+
+    // WIP probes
+    document.getElementById('probe-notes-btn').addEventListener('click', async () => {
+      const res = await fetch('/api/notes', { credentials: 'same-origin' });
+      document.getElementById('notes-wip-out').textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
+    });
+    document.getElementById('probe-fc-btn').addEventListener('click', async () => {
+      const res = await fetch('/api/flashcards', { credentials: 'same-origin' });
+      document.getElementById('fc-wip-out').textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
+    });
+
+    // Admin Users
+    async function loadAdminUsers() {
+      const wrap = document.getElementById('admin-users-table');
+      wrap.replaceChildren();
+      try {
+        const data = await api('/api/admin/users');
+        const tbl = document.createElement('table');
+        const thead = document.createElement('thead');
+        thead.innerHTML = '<tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Action</th></tr>';
+        tbl.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        data.users.forEach(u => {
+          const tr = document.createElement('tr');
+          const tdId = document.createElement('td'); tdId.textContent = u.id;
+          const tdU = document.createElement('td'); tdU.textContent = u.username;
+          const tdE = document.createElement('td'); tdE.textContent = u.email;
+          const tdR = document.createElement('td'); tdR.textContent = u.role;
+          const tdA = document.createElement('td');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = u.role === 'admin' ? 'Demote to member' : 'Promote to admin';
+          btn.onclick = async () => {
+            const nextRole = u.role === 'admin' ? 'member' : 'admin';
+            await api('/api/admin/users/' + u.id + '/role', {
+              method: 'PATCH',
+              body: JSON.stringify({ role: nextRole }),
+            });
+            loadAdminUsers();
+          };
+          tdA.appendChild(btn);
+          tr.append(tdId, tdU, tdE, tdR, tdA);
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        wrap.appendChild(tbl);
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+
+    checkSession();
+  </script>
+</body>
+</html>
