@@ -6,174 +6,498 @@
   <title>StudyHub: Quizzes, Notes, and Flashcards</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #0b1220;
-      --border: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-solid: #0284c7;
-      --ok: #22c55e;
-      --warn: #eab308;
-      --err: #ef4444;
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface-subtle: #f1f3f5;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-tint: #f0fdfa;
+      --ok: #15803d;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --text-heading: 1.25rem;
+      --text-body: 0.9375rem;
+      --text-sm: 0.8125rem;
+      --radius: 8px;
+      --radius-lg: 12px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: var(--text-body);
+      line-height: 1.55;
       color: var(--text);
-      line-height: 1.5;
+      background: var(--bg);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* Header */
     header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 24px;
-      background: var(--panel-2);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(248, 249, 250, 0.92);
+      backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
-      gap: 12px;
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
       flex-wrap: wrap;
     }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
     .brand {
+      font-size: 1.25rem;
       font-weight: 600;
-      font-size: 1.15rem;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    /* Segmented controls (nav tabs, auth mode, difficulty, composer mode) */
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .segmented button:hover {
+      color: var(--text);
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+    }
+
+    .segmented.full {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      width: 100%;
+    }
+
+    .wip-tag {
+      font-size: var(--text-sm);
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 4px;
+    }
+
+    /* Controls */
+    button, input, select {
+      font: inherit;
+      font-size: var(--text-body);
+      color: var(--text);
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="number"],
+    input:not([type]),
+    select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      line-height: 1.4;
+      transition: border-color 150ms var(--ease);
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .btn:hover {
+      background: var(--surface-subtle);
+      border-color: #9ca3af;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--err);
+      border-color: var(--err-border);
+      background: var(--surface);
+    }
+
+    .btn-danger:hover {
+      background: var(--err-bg);
+      border-color: #fca5a5;
+    }
+
+    .btn-full { width: 100%; }
+
+    /* Layout */
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .auth-wrap {
+      max-width: 440px;
+      margin: 32px auto;
+    }
+
+    h1, h2 {
+      margin: 0 0 16px;
+      font-size: var(--text-heading);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: var(--text-sm);
+    }
+
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .stack-lg { display: flex; flex-direction: column; gap: 24px; }
+    .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      font-weight: 400;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .check-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Status banner */
+    .status {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      font-size: var(--text-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .status.ok {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+
+    .status.err {
+      border-color: var(--err-border);
+      background: var(--err-bg);
+      color: var(--err);
+    }
+
+    .status.info {
+      border-color: #99f6e4;
+      background: var(--accent-tint);
+      color: var(--accent-hover);
       display: flex;
       align-items: center;
       gap: 8px;
+      margin-bottom: 0;
     }
-    .badge {
-      font-size: 0.72rem;
-      font-weight: 500;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(234, 179, 8, 0.14);
-      color: var(--warn);
-      border: 1px solid rgba(234, 179, 8, 0.35);
-    }
-    nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    button, input, select, textarea {
-      font: inherit;
-      color: var(--text);
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      line-height: 1.4;
-    }
-    button {
-      cursor: pointer;
-      background: var(--panel);
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: border-color 150ms ease-out, background-color 150ms ease-out;
-    }
-    button:hover { border-color: var(--accent); }
-    button:disabled { opacity: 0.65; cursor: not-allowed; }
-    button.primary {
-      background: var(--accent-solid);
-      border-color: var(--accent-solid);
-      color: #f8fafc;
-    }
-    button.primary:hover { background: #0369a1; border-color: #0369a1; }
-    button.danger { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
-    button.active { border-color: var(--accent); color: var(--accent); }
-    main { max-width: 1040px; margin: 24px auto; padding: 0 16px; }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 16px;
-    }
-    .card h2, .card h3 { margin-top: 0; margin-bottom: 12px; font-weight: 600; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-    .col { display: flex; flex-direction: column; gap: 8px; }
-    .field { display: flex; flex-direction: column; gap: 4px; flex: 1; }
-    .check-label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); font-size: 0.9rem; }
-    label { font-size: 0.85rem; color: var(--muted); }
-    .muted { color: var(--muted); font-size: 0.9rem; margin-top: 0; }
-    .hidden { display: none !important; }
-    .status {
-      padding: 12px;
-      border-radius: 8px;
-      margin-bottom: 16px;
-      font-size: 0.9rem;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-    }
-    .status.ok { border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
-    .status.err { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
-    .status.info { border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; display: flex; align-items: center; gap: 8px; margin-bottom: 0; }
+
     .spinner {
       width: 16px;
       height: 16px;
-      border: 2px solid rgba(56, 189, 248, 0.3);
+      border: 2px solid #99f6e4;
       border-top-color: var(--accent);
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
       flex-shrink: 0;
     }
+
     @keyframes spin { to { transform: rotate(360deg); } }
-    .quiz-item {
+
+    /* Hairline quiz list (no nested card cages) */
+    .quiz-list {
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
+    }
+
+    .quiz-row {
+      display: flex;
       align-items: center;
-      padding: 12px 16px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--panel-2);
-      margin-bottom: 12px;
-      gap: 12px;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      border-top: 1px solid var(--border);
       flex-wrap: wrap;
     }
-    .quiz-item:last-child { margin-bottom: 0; }
-    .question-box {
-      padding: 16px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--panel-2);
-      margin-bottom: 12px;
+
+    .quiz-row:first-child {
+      border-top: none;
+      padding-top: 0;
     }
+
+    .quiz-row:last-child {
+      padding-bottom: 0;
+    }
+
+    .quiz-title {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* Hairline question items */
+    .question-item {
+      padding: 16px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .question-item:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .question-prompt {
+      font-weight: 500;
+      margin: 0 0 8px;
+    }
+
     .option-label {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 8px;
-      border-radius: 6px;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius);
       cursor: pointer;
-      color: var(--text);
+      font-size: var(--text-body);
+      font-weight: 400;
+      transition: background-color 150ms var(--ease);
     }
-    .option-label:hover { background: rgba(56, 189, 248, 0.08); }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+
+    .option-label:hover {
+      background: var(--surface-subtle);
+    }
+
+    .option-label input[type="radio"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      margin: 0;
+      flex-shrink: 0;
+    }
+
+    /* Score bar */
+    .score-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 200ms var(--ease);
+    }
+
+    /* Manual builder options grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    /* Admin table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: var(--text-sm);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.875em;
+      background: var(--surface-subtle);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    pre {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      overflow-x: auto;
+      font-size: var(--text-sm);
+      margin: 12px 0 0;
+    }
+
+    @media (max-width: 840px) {
+      .header-inner { padding: 12px 16px; }
+      main { padding: 16px; }
+      .panel { padding: 20px; }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">StudyHub</div>
-    <nav id="nav-tabs" class="hidden">
-      <button type="button" data-tab="quizzes" class="active">Quizzes</button>
-      <button type="button" data-tab="notes">Notes <span class="badge">WIP</span></button>
-      <button type="button" data-tab="flashcards">Flashcards <span class="badge">WIP</span></button>
-      <button type="button" data-tab="admin" id="admin-tab-btn" class="hidden">Admin</button>
-    </nav>
-    <div id="user-bar" class="row"></div>
+    <div class="header-inner">
+      <div class="header-left">
+        <a href="#top" class="brand" id="brand-link">StudyHub</a>
+        <nav id="nav-tabs" class="segmented hidden" aria-label="Workspace">
+          <button type="button" data-tab="quizzes" class="active">Quizzes</button>
+          <button type="button" data-tab="notes">Notes<span class="wip-tag">(WIP)</span></button>
+          <button type="button" data-tab="flashcards">Flashcards<span class="wip-tag">(WIP)</span></button>
+          <button type="button" data-tab="admin" id="admin-tab-btn" class="hidden">Admin</button>
+        </nav>
+      </div>
+      <div id="user-bar" class="row"></div>
+    </div>
   </header>
 
   <main>
     <div id="global-status" class="status hidden" role="status"></div>
 
     <!-- Auth Section -->
-    <section id="auth-section" class="grid-2">
-      <div class="card">
-        <h2>Sign in</h2>
-        <p class="muted">Demo accounts: <code>admin / Admin123!</code> or <code>alice / Member123!</code></p>
-        <form id="login-form" class="col">
+    <section id="auth-section" class="auth-wrap">
+      <div class="panel stack">
+        <div class="segmented full" role="tablist" aria-label="Account access">
+          <button type="button" id="auth-tab-login" class="active" role="tab" aria-selected="true">Sign in</button>
+          <button type="button" id="auth-tab-register" role="tab" aria-selected="false">Create account</button>
+        </div>
+
+        <form id="login-form" class="stack">
           <div class="field">
             <label for="login-ident">Username or email</label>
             <input id="login-ident" required placeholder="alice@studyhub.local" />
@@ -182,13 +506,11 @@
             <label for="login-pass">Password</label>
             <input id="login-pass" type="password" required />
           </div>
-          <button type="submit" class="primary">Sign in</button>
+          <button type="submit" class="btn btn-primary btn-full">Sign in</button>
+          <p class="muted" style="margin:0;">Demo accounts: <code>admin / Admin123!</code> or <code>alice / Member123!</code></p>
         </form>
-      </div>
-      <div class="card">
-        <h2>Create account</h2>
-        <p class="muted">New accounts start with the <code>member</code> role.</p>
-        <form id="register-form" class="col">
+
+        <form id="register-form" class="stack hidden">
           <div class="field">
             <label for="reg-user">Username</label>
             <input id="reg-user" required />
@@ -201,52 +523,105 @@
             <label for="reg-pass">Password (at least 8 characters)</label>
             <input id="reg-pass" type="password" required minlength="8" />
           </div>
-          <button type="submit">Create account</button>
+          <button type="submit" class="btn btn-primary btn-full">Create account</button>
+          <p class="muted" style="margin:0;">New accounts start with the <code>member</code> role.</p>
         </form>
       </div>
     </section>
 
     <!-- Quizzes Tab -->
     <section id="tab-quizzes" class="hidden">
-      <div class="grid-2">
-        <div class="card">
-          <h3>Generate quiz</h3>
-          <form id="glm-form" class="col">
+      <div class="workspace-grid">
+        <!-- Left: Library + Active Quiz Runner -->
+        <div class="stack-lg">
+          <div class="panel">
+            <div class="row-between" style="margin-bottom:16px;">
+              <h1 style="margin:0;">Quizzes</h1>
+              <button type="button" id="refresh-quizzes-btn" class="btn">Refresh</button>
+            </div>
+            <div id="quiz-list" class="quiz-list"></div>
+          </div>
+
+          <div id="quiz-runner-card" class="panel hidden"></div>
+        </div>
+
+        <!-- Right: Unified New Quiz Panel (Generate | Manual) -->
+        <div class="panel stack">
+          <div class="row-between">
+            <h2 style="margin:0;">New quiz</h2>
+            <div class="segmented" role="tablist" aria-label="Quiz creation mode">
+              <button type="button" id="mode-generate-btn" class="active" role="tab" aria-selected="true">Generate</button>
+              <button type="button" id="mode-manual-btn" role="tab" aria-selected="false">Manual</button>
+            </div>
+          </div>
+
+          <!-- Generate Form -->
+          <form id="glm-form" class="stack">
             <div class="field">
               <label for="glm-topic">Topic</label>
               <input id="glm-topic" required placeholder="Go concurrency, HTTP security" />
             </div>
-            <div class="row">
+
+            <div class="field">
+              <label id="glm-diff-label">Difficulty</label>
+              <div class="segmented full" role="radiogroup" aria-labelledby="glm-diff-label" id="glm-diff-group">
+                <button type="button" data-diff="easy">Easy</button>
+                <button type="button" data-diff="medium" class="active">Medium</button>
+                <button type="button" data-diff="hard">Hard</button>
+              </div>
+              <input type="hidden" id="glm-diff" value="medium" />
+            </div>
+
+            <div class="field">
+              <label for="glm-count">Questions (1 to 10)</label>
+              <input id="glm-count" type="number" min="1" max="10" value="5" />
+            </div>
+
+            <div class="grid-2">
               <div class="field">
-                <label for="glm-diff">Difficulty</label>
-                <select id="glm-diff">
-                  <option value="easy">Easy</option>
-                  <option value="medium" selected>Medium</option>
-                  <option value="hard">Hard</option>
+                <label for="glm-source">Source</label>
+                <select id="glm-source">
+                  <option value="">All sources</option>
                 </select>
               </div>
               <div class="field">
-                <label for="glm-count">Questions (1 to 10)</label>
-                <input id="glm-count" type="number" min="1" max="10" value="5" />
+                <label for="glm-brand">Brand</label>
+                <select id="glm-brand">
+                  <option value="">All brands</option>
+                </select>
               </div>
             </div>
-            <label class="check-label"><input id="glm-public" type="checkbox" /> Make quiz public</label>
-            <button type="submit" class="primary" id="glm-btn">Generate quiz</button>
+
+            <div class="field">
+              <div class="row-between">
+                <label for="glm-model">Model</label>
+                <button type="button" id="refresh-models-btn" class="btn" style="padding:4px 10px;">Refresh</button>
+              </div>
+              <select id="glm-model">
+                <option value="auto">Auto (fastest available)</option>
+              </select>
+            </div>
+
+            <label class="check-label">
+              <input id="glm-public" type="checkbox" />
+              Make quiz public
+            </label>
+
+            <button type="submit" class="btn btn-primary btn-full" id="glm-btn">Generate quiz</button>
+
             <div id="glm-generating" class="status info hidden" role="status">
               <span class="spinner" aria-hidden="true"></span>
               <span id="glm-generating-text">Generating quiz...</span>
             </div>
           </form>
-        </div>
 
-        <div class="card">
-          <h3>Create quiz</h3>
-          <form id="manual-form" class="col">
+          <!-- Manual Form -->
+          <form id="manual-form" class="stack hidden">
             <div class="field">
               <label for="man-title">Title</label>
               <input id="man-title" required />
             </div>
-            <div class="row">
+            <div class="grid-2">
               <div class="field">
                 <label for="man-topic">Topic</label>
                 <input id="man-topic" required />
@@ -260,58 +635,67 @@
                 </select>
               </div>
             </div>
-            <label class="check-label"><input id="man-public" type="checkbox" /> Make quiz public</label>
+            <label class="check-label">
+              <input id="man-public" type="checkbox" />
+              Make quiz public
+            </label>
             <div id="man-questions"></div>
             <div class="row">
-              <button type="button" id="add-q-btn">Add question</button>
-              <button type="submit" class="primary">Save quiz</button>
+              <button type="button" id="add-q-btn" class="btn">Add question</button>
+              <button type="submit" class="btn btn-primary">Save quiz</button>
             </div>
           </form>
         </div>
       </div>
-
-      <div class="card">
-        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
-          <h3 style="margin-bottom:0;">Quizzes</h3>
-          <button type="button" id="refresh-quizzes-btn">Refresh</button>
-        </div>
-        <div id="quiz-list"></div>
-      </div>
-
-      <div id="quiz-runner-card" class="card hidden"></div>
     </section>
 
     <!-- Notes Tab (WIP) -->
     <section id="tab-notes" class="hidden">
-      <div class="card">
-        <h2>Notes <span class="badge">WIP</span></h2>
-        <p class="muted">The <code>notes</code> table is migrated. Requests to <code>/api/notes</code> return <code>501 Not Implemented</code> while Member 2 builds this feature.</p>
-        <button type="button" id="probe-notes-btn">Check /api/notes</button>
-        <pre id="notes-wip-out" class="muted"></pre>
+      <div class="panel stack">
+        <h1 style="margin:0;">Notes (WIP)</h1>
+        <p class="muted" style="margin:0; max-width:60ch;">
+          The <code>notes</code> table is migrated. Requests to <code>/api/notes</code> return <code>501 Not Implemented</code> while Member 2 builds this feature.
+        </p>
+        <div>
+          <button type="button" id="probe-notes-btn" class="btn">Check /api/notes</button>
+        </div>
+        <pre id="notes-wip-out" class="hidden"></pre>
       </div>
     </section>
 
     <!-- Flashcards Tab (WIP) -->
     <section id="tab-flashcards" class="hidden">
-      <div class="card">
-        <h2>Flashcards <span class="badge">WIP</span></h2>
-        <p class="muted">The <code>flashcard_decks</code> and <code>flashcards</code> tables are migrated. Requests to <code>/api/flashcards</code> return <code>501 Not Implemented</code> while Member 3 builds this feature.</p>
-        <button type="button" id="probe-fc-btn">Check /api/flashcards</button>
-        <pre id="fc-wip-out" class="muted"></pre>
+      <div class="panel stack">
+        <h1 style="margin:0;">Flashcards (WIP)</h1>
+        <p class="muted" style="margin:0; max-width:60ch;">
+          The <code>flashcard_decks</code> and <code>flashcards</code> tables are migrated. Requests to <code>/api/flashcards</code> return <code>501 Not Implemented</code> while Member 3 builds this feature.
+        </p>
+        <div>
+          <button type="button" id="probe-fc-btn" class="btn">Check /api/flashcards</button>
+        </div>
+        <pre id="fc-wip-out" class="hidden"></pre>
       </div>
     </section>
 
     <!-- Admin Tab -->
     <section id="tab-admin" class="hidden">
-      <div class="card">
-        <h3>User roles</h3>
-        <div id="admin-users-table"></div>
+      <div class="panel">
+        <h1>User roles</h1>
+        <div id="admin-users-table" style="overflow-x:auto;"></div>
       </div>
     </section>
   </main>
 
   <script>
-    const state = { user: null, csrfToken: '', activeTab: 'quizzes' };
+    const state = {
+      user: null,
+      csrfToken: '',
+      activeTab: 'quizzes',
+      models: [],
+      brands: [],
+      sources: [],
+      modelsTimer: null,
+    };
 
     function showStatus(msg, isErr = false) {
       const el = document.getElementById('global-status');
@@ -336,6 +720,58 @@
       return data;
     }
 
+    // Auth mode toggle
+    const authTabLogin = document.getElementById('auth-tab-login');
+    const authTabReg = document.getElementById('auth-tab-register');
+    const loginForm = document.getElementById('login-form');
+    const regForm = document.getElementById('register-form');
+
+    function setAuthMode(mode) {
+      const isLogin = mode === 'login';
+      authTabLogin.classList.toggle('active', isLogin);
+      authTabLogin.setAttribute('aria-selected', String(isLogin));
+      authTabReg.classList.toggle('active', !isLogin);
+      authTabReg.setAttribute('aria-selected', String(!isLogin));
+      loginForm.classList.toggle('hidden', !isLogin);
+      regForm.classList.toggle('hidden', isLogin);
+    }
+
+    authTabLogin.addEventListener('click', () => setAuthMode('login'));
+    authTabReg.addEventListener('click', () => setAuthMode('register'));
+
+    // New quiz mode toggle (Generate | Manual)
+    const modeGenBtn = document.getElementById('mode-generate-btn');
+    const modeManBtn = document.getElementById('mode-manual-btn');
+    const glmForm = document.getElementById('glm-form');
+    const manualForm = document.getElementById('manual-form');
+
+    function setComposerMode(mode) {
+      const isGen = mode === 'generate';
+      modeGenBtn.classList.toggle('active', isGen);
+      modeGenBtn.setAttribute('aria-selected', String(isGen));
+      modeManBtn.classList.toggle('active', !isGen);
+      modeManBtn.setAttribute('aria-selected', String(!isGen));
+      glmForm.classList.toggle('hidden', !isGen);
+      manualForm.classList.toggle('hidden', isGen);
+    }
+
+    modeGenBtn.addEventListener('click', () => setComposerMode('generate'));
+    modeManBtn.addEventListener('click', () => setComposerMode('manual'));
+
+    // Difficulty segmented selector
+    document.querySelectorAll('#glm-diff-group button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#glm-diff-group button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('glm-diff').value = btn.dataset.diff;
+      });
+    });
+
+    document.getElementById('brand-link').addEventListener('click', (e) => {
+      e.preventDefault();
+      if (state.user) switchTab('quizzes');
+    });
+
     function renderUserBar() {
       const bar = document.getElementById('user-bar');
       bar.replaceChildren();
@@ -356,18 +792,21 @@
 
       const info = document.createElement('span');
       info.className = 'muted';
-      info.style.margin = '0';
       info.textContent = state.user.username + ' (' + state.user.role + ')';
+
       const outBtn = document.createElement('button');
       outBtn.type = 'button';
+      outBtn.className = 'btn';
       outBtn.textContent = 'Log out';
       outBtn.onclick = async () => {
         await api('/api/auth/logout', { method: 'POST' });
         state.user = null;
         state.csrfToken = '';
+        document.getElementById('quiz-runner-card').classList.add('hidden');
         renderUserBar();
         showStatus('Logged out.');
       };
+
       bar.append(info, outBtn);
       switchTab(state.activeTab === 'admin' && state.user.role !== 'admin' ? 'quizzes' : state.activeTab);
     }
@@ -380,7 +819,10 @@
       ['quizzes', 'notes', 'flashcards', 'admin'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
       });
-      if (name === 'quizzes') loadQuizzes();
+      if (name === 'quizzes') {
+        loadQuizzes();
+        loadModels(false);
+      }
       if (name === 'admin') loadAdminUsers();
     }
 
@@ -399,7 +841,7 @@
       renderUserBar();
     }
 
-    document.getElementById('login-form').addEventListener('submit', async (e) => {
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearStatus();
       try {
@@ -413,13 +855,13 @@
         state.user = data.user;
         state.csrfToken = data.csrf_token;
         renderUserBar();
-        showStatus('Signed in as ' + data.user.username);
+        showStatus('Signed in as ' + data.user.username + '.');
       } catch (err) {
         showStatus(err.message, true);
       }
     });
 
-    document.getElementById('register-form').addEventListener('submit', async (e) => {
+    regForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearStatus();
       try {
@@ -431,8 +873,9 @@
             password: document.getElementById('reg-pass').value,
           }),
         });
-        showStatus('Account registered. Sign in on the left.');
+        showStatus('Account created. Sign in to continue.');
         e.target.reset();
+        setAuthMode('login');
       } catch (err) {
         showStatus(err.message, true);
       }
@@ -443,7 +886,7 @@
       const wrap = document.getElementById('man-questions');
       const idx = wrap.children.length + 1;
       const box = document.createElement('div');
-      box.className = 'question-box col';
+      box.className = 'question-item stack-sm';
 
       const pField = document.createElement('div');
       pField.className = 'field';
@@ -473,7 +916,7 @@
       }
 
       const row = document.createElement('div');
-      row.className = 'row';
+      row.className = 'grid-2';
 
       const cField = document.createElement('div');
       cField.className = 'field';
@@ -509,10 +952,10 @@
     document.getElementById('add-q-btn').addEventListener('click', addManualQuestionRow);
     addManualQuestionRow();
 
-    document.getElementById('manual-form').addEventListener('submit', async (e) => {
+    manualForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearStatus();
-      const boxes = document.querySelectorAll('#man-questions .question-box');
+      const boxes = document.querySelectorAll('#man-questions .question-item');
       const questions = Array.from(boxes).map(b => ({
         prompt: b.querySelector('.mq-prompt').value,
         options: Array.from(b.querySelectorAll('.mq-opt')).map(o => o.value),
@@ -540,11 +983,125 @@
       }
     });
 
+    // Dynamic model catalog & filters
+    function renderModelOptions() {
+      const sourceVal = document.getElementById('glm-source').value;
+      const brandVal = document.getElementById('glm-brand').value;
+      const sel = document.getElementById('glm-model');
+      const prev = sel.value || 'auto';
+
+      const filtered = state.models.filter(m => {
+        const mSource = m.source || m.provider;
+        return (!sourceVal || mSource === sourceVal) && (!brandVal || m.brand === brandVal);
+      });
+
+      sel.replaceChildren();
+      const autoOpt = document.createElement('option');
+      autoOpt.value = 'auto';
+      autoOpt.textContent = (sourceVal || brandVal)
+        ? `Auto (${filtered.length} matching)`
+        : `Auto (${state.models.length} live models)`;
+      sel.appendChild(autoOpt);
+
+      let foundPrev = prev === 'auto';
+      filtered.forEach(m => {
+        const mSource = m.source || m.provider;
+        const val = mSource + '||' + m.id;
+        const op = document.createElement('option');
+        op.value = val;
+        op.textContent = `${m.name} (${mSource})`;
+        if (val === prev) foundPrev = true;
+        sel.appendChild(op);
+      });
+      sel.value = foundPrev ? prev : 'auto';
+    }
+
+    function renderFilterSelects() {
+      const sourceSel = document.getElementById('glm-source');
+      const brandSel = document.getElementById('glm-brand');
+      const prevSource = sourceSel.value;
+      const prevBrand = brandSel.value;
+
+      sourceSel.replaceChildren();
+      const allS = document.createElement('option');
+      allS.value = '';
+      allS.textContent = 'All sources';
+      sourceSel.appendChild(allS);
+      state.sources.forEach(s => {
+        const op = document.createElement('option');
+        op.value = s;
+        op.textContent = s;
+        sourceSel.appendChild(op);
+      });
+      sourceSel.value = state.sources.includes(prevSource) ? prevSource : '';
+
+      brandSel.replaceChildren();
+      const allB = document.createElement('option');
+      allB.value = '';
+      allB.textContent = 'All brands';
+      brandSel.appendChild(allB);
+      state.brands.forEach(b => {
+        const op = document.createElement('option');
+        op.value = b;
+        op.textContent = b;
+        brandSel.appendChild(op);
+      });
+      brandSel.value = state.brands.includes(prevBrand) ? prevBrand : '';
+
+      renderModelOptions();
+    }
+
+    async function loadModels(force = false) {
+      if (!state.user) return;
+      const btn = document.getElementById('refresh-models-btn');
+      if (force) {
+        btn.disabled = true;
+        btn.textContent = 'Updating...';
+      }
+      try {
+        const data = await api('/api/quizzes/models' + (force ? '?refresh=true' : ''));
+        state.models = data.models || [];
+        state.brands = data.brands || [];
+        state.sources = data.sources || data.providers || [];
+        renderFilterSelects();
+        if (force) {
+          showStatus(`Updated model list (${state.models.length} models across ${state.sources.length} sources).`);
+        }
+      } catch (err) {
+        if (force) showStatus(err.message, true);
+      } finally {
+        if (force) {
+          btn.disabled = false;
+          btn.textContent = 'Refresh';
+        }
+      }
+    }
+
+    document.getElementById('glm-source').addEventListener('change', renderModelOptions);
+    document.getElementById('glm-brand').addEventListener('change', renderModelOptions);
+    document.getElementById('refresh-models-btn').addEventListener('click', () => loadModels(true));
+
+    setInterval(() => {
+      if (state.user && state.activeTab === 'quizzes') {
+        loadModels(false);
+      }
+    }, 5 * 60 * 1000);
+
     // Quiz Generator
-    document.getElementById('glm-form').addEventListener('submit', async (e) => {
+    glmForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearStatus();
       const topic = document.getElementById('glm-topic').value.trim();
+      const sourceFilter = document.getElementById('glm-source').value;
+      const brand = document.getElementById('glm-brand').value;
+      const rawModel = document.getElementById('glm-model').value || 'auto';
+      let model = 'auto';
+      let source = sourceFilter;
+      if (rawModel !== 'auto' && rawModel.includes('||')) {
+        const parts = rawModel.split('||');
+        source = parts[0];
+        model = parts[1];
+      }
       const btn = document.getElementById('glm-btn');
       const genBox = document.getElementById('glm-generating');
       const genText = document.getElementById('glm-generating-text');
@@ -552,7 +1109,6 @@
       btn.textContent = 'Generating...';
       genText.textContent = `Generating quiz on "${topic}"...`;
       genBox.classList.remove('hidden');
-      showStatus(`Generating quiz on "${topic}"...`);
       try {
         const data = await api('/api/quizzes/generate', {
           method: 'POST',
@@ -562,6 +1118,9 @@
             num_questions: Number(document.getElementById('glm-count').value),
             is_public: document.getElementById('glm-public').checked,
             save: true,
+            model,
+            source,
+            brand,
           }),
         });
         showStatus('Generated quiz: ' + data.quiz.title + (data.generated_by ? ' (' + data.generated_by + ')' : ''));
@@ -584,28 +1143,29 @@
         if (!data.quizzes.length) {
           const p = document.createElement('p');
           p.className = 'muted';
-          p.textContent = 'No quizzes yet. Generate or create one above.';
+          p.style.margin = '0';
+          p.textContent = 'No quizzes yet. Generate or create one in the New quiz panel.';
           list.appendChild(p);
           return;
         }
         data.quizzes.forEach(q => {
-          const item = document.createElement('div');
-          item.className = 'quiz-item';
+          const row = document.createElement('div');
+          row.className = 'quiz-row';
 
           const left = document.createElement('div');
-          const title = document.createElement('strong');
+          const title = document.createElement('div');
+          title.className = 'quiz-title';
           title.textContent = q.title;
           const meta = document.createElement('div');
           meta.className = 'muted';
-          meta.style.margin = '0';
-          meta.textContent = `${q.topic}, ${q.difficulty}, ${q.question_count} questions (by ${q.owner_username}${q.is_public ? ', public' : ''})`;
+          meta.textContent = `${q.topic}, ${q.difficulty}, ${q.question_count} questions (${q.owner_username}${q.is_public ? ', public' : ''})`;
           left.append(title, meta);
 
           const actions = document.createElement('div');
           actions.className = 'row';
           const takeBtn = document.createElement('button');
           takeBtn.type = 'button';
-          takeBtn.className = 'primary';
+          takeBtn.className = 'btn btn-primary';
           takeBtn.textContent = 'Take quiz';
           takeBtn.onclick = () => openQuizRunner(q.id);
           actions.appendChild(takeBtn);
@@ -613,7 +1173,7 @@
           if (state.user && (state.user.role === 'admin' || state.user.id === q.user_id)) {
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
-            delBtn.className = 'danger';
+            delBtn.className = 'btn btn-danger';
             delBtn.textContent = 'Delete';
             delBtn.onclick = async () => {
               if (!confirm('Delete quiz "' + q.title + '"?')) return;
@@ -628,8 +1188,8 @@
             };
             actions.appendChild(delBtn);
           }
-          item.append(left, actions);
-          list.appendChild(item);
+          row.append(left, actions);
+          list.appendChild(row);
         });
       } catch (err) {
         showStatus(err.message, true);
@@ -646,16 +1206,26 @@
         const data = await api('/api/quizzes/' + id);
         const qz = data.quiz;
 
-        const h = document.createElement('h3');
+        const header = document.createElement('div');
+        header.className = 'row-between';
+        header.style.marginBottom = '16px';
+        const h = document.createElement('h2');
+        h.style.margin = '0';
         h.textContent = qz.title + ' (' + qz.difficulty + ')';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn';
+        closeBtn.textContent = 'Close';
+        closeBtn.onclick = () => card.classList.add('hidden');
+        header.append(h, closeBtn);
+
         const form = document.createElement('form');
 
         qz.questions.forEach((q, qi) => {
           const box = document.createElement('div');
-          box.className = 'question-box';
-          const qp = document.createElement('div');
-          qp.style.fontWeight = '600';
-          qp.style.marginBottom = '8px';
+          box.className = 'question-item';
+          const qp = document.createElement('p');
+          qp.className = 'question-prompt';
           qp.textContent = (qi + 1) + '. ' + q.prompt;
           box.appendChild(qp);
 
@@ -675,14 +1245,17 @@
           form.appendChild(box);
         });
 
+        const submitWrap = document.createElement('div');
+        submitWrap.style.marginTop = '16px';
         const submitBtn = document.createElement('button');
         submitBtn.type = 'submit';
-        submitBtn.className = 'primary';
+        submitBtn.className = 'btn btn-primary';
         submitBtn.textContent = 'Check answers';
-        form.appendChild(submitBtn);
+        submitWrap.appendChild(submitBtn);
+        form.appendChild(submitWrap);
 
         const resultDiv = document.createElement('div');
-        resultDiv.style.marginTop = '16px';
+        resultDiv.style.marginTop = '20px';
 
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -696,15 +1269,31 @@
               body: JSON.stringify({ answers }),
             });
             resultDiv.replaceChildren();
-            const summary = document.createElement('div');
-            summary.className = 'status ok';
-            summary.textContent = `Score: ${res.score} / ${res.total}`;
-            resultDiv.appendChild(summary);
+            resultDiv.className = 'stack-sm';
+
+            const scoreRow = document.createElement('div');
+            scoreRow.className = 'row-between';
+            const scoreLabel = document.createElement('strong');
+            scoreLabel.textContent = 'Score';
+            const scoreVal = document.createElement('span');
+            scoreVal.className = 'muted';
+            scoreVal.textContent = `${res.score} of ${res.total}`;
+            scoreRow.append(scoreLabel, scoreVal);
+
+            const track = document.createElement('div');
+            track.className = 'score-bar-track';
+            const fill = document.createElement('div');
+            fill.className = 'score-bar-fill';
+            fill.style.width = `${Math.round((res.score / Math.max(1, res.total)) * 100)}%`;
+            track.appendChild(fill);
+
+            resultDiv.append(scoreRow, track);
 
             res.review.forEach((rv, i) => {
               const p = document.createElement('p');
               p.className = 'muted';
-              p.textContent = `Q${i + 1}: ${rv.is_correct ? 'Correct' : 'Incorrect (correct option #' + (rv.correct_index + 1) + ')'}${rv.explanation ? '. ' + rv.explanation : ''}`;
+              p.style.margin = '4px 0 0';
+              p.textContent = `Q${i + 1}: ${rv.is_correct ? 'Correct' : 'Incorrect (option #' + (rv.correct_index + 1) + ')'}${rv.explanation ? '. ' + rv.explanation : ''}`;
               resultDiv.appendChild(p);
             });
           } catch (err) {
@@ -712,8 +1301,8 @@
           }
         });
 
-        card.append(h, form, resultDiv);
-        card.scrollIntoView({ behavior: 'smooth' });
+        card.append(header, form, resultDiv);
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (err) {
         showStatus(err.message, true);
       }
@@ -722,11 +1311,15 @@
     // WIP probes
     document.getElementById('probe-notes-btn').addEventListener('click', async () => {
       const res = await fetch('/api/notes', { credentials: 'same-origin' });
-      document.getElementById('notes-wip-out').textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
+      const out = document.getElementById('notes-wip-out');
+      out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
+      out.classList.remove('hidden');
     });
     document.getElementById('probe-fc-btn').addEventListener('click', async () => {
       const res = await fetch('/api/flashcards', { credentials: 'same-origin' });
-      document.getElementById('fc-wip-out').textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
+      const out = document.getElementById('fc-wip-out');
+      out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
+      out.classList.remove('hidden');
     });
 
     // Admin Users
@@ -749,6 +1342,7 @@
           const tdA = document.createElement('td');
           const btn = document.createElement('button');
           btn.type = 'button';
+          btn.className = 'btn';
           btn.textContent = u.role === 'admin' ? 'Demote to member' : 'Promote to admin';
           btn.onclick = async () => {
             const nextRole = u.role === 'admin' ? 'member' : 'admin';

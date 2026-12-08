@@ -28,9 +28,11 @@ func main() {
 		DB:           conn,
 		CookieSecure: cfg.CookieSecure,
 	}
+	glmClient := quiz.NewGLMClient(cfg.GLMAPIURL, cfg.GLMAPIKey, cfg.GLMModel, cfg.GLMProvider)
+	glmClient.SetOpenCodeProxy(cfg.OpenCodeProxyURL, cfg.OpenCodeProxyKey)
 	quizHandler := &quiz.Handler{
 		DB:  conn,
-		GLM: quiz.NewGLMClient(cfg.GLMAPIURL, cfg.GLMAPIKey, cfg.GLMModel, cfg.GLMProvider),
+		GLM: glmClient,
 	}
 
 	authLimiter := security.NewRateLimiter(20, time.Minute)
@@ -52,9 +54,10 @@ func main() {
 	mux.HandleFunc("GET /api/admin/users", authSvc.RequireRole("admin", authSvc.ListUsers))
 	mux.HandleFunc("PATCH /api/admin/users/{id}/role", authSvc.RequireRole("admin", authSvc.UpdateUserRole))
 
-	// Member 1: Quiz CRUD + Attempt + GLM-5.3-Flash Generator
+	// Member 1: Quiz CRUD + Attempt + GLM-5.3-Flash Generator + Dynamic Models
 	mux.HandleFunc("GET /api/quizzes", apiLimiter.Middleware(authSvc.RequireAuth(quizHandler.ListQuizzes)))
 	mux.HandleFunc("POST /api/quizzes", apiLimiter.Middleware(authSvc.RequireAuth(quizHandler.CreateQuiz)))
+	mux.HandleFunc("GET /api/quizzes/models", apiLimiter.Middleware(authSvc.RequireAuth(quizHandler.ListModels)))
 	mux.HandleFunc("POST /api/quizzes/generate", genLimiter.Middleware(authSvc.RequireAuth(quizHandler.GenerateQuiz)))
 	mux.HandleFunc("GET /api/quizzes/{id}", apiLimiter.Middleware(authSvc.RequireAuth(quizHandler.GetQuiz)))
 	mux.HandleFunc("PUT /api/quizzes/{id}", apiLimiter.Middleware(authSvc.RequireAuth(quizHandler.UpdateQuiz)))
@@ -85,7 +88,7 @@ func main() {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      70 * time.Second,
+		WriteTimeout:      90 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

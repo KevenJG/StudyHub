@@ -425,7 +425,42 @@ func (h *Handler) ListAttempts(w http.ResponseWriter, r *http.Request) {
 	security.WriteJSON(w, http.StatusOK, map[string]any{"attempts": attempts})
 }
 
-// GenerateQuiz handles POST /api/quizzes/generate using the external GLM API.
+// ListModels handles GET /api/quizzes/models, dynamically fetching live models with optional source/brand filters.
+func (h *Handler) ListModels(w http.ResponseWriter, r *http.Request) {
+	if _, ok := auth.CurrentUser(r.Context()); !ok {
+		security.WriteJSONError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	force := strings.EqualFold(r.URL.Query().Get("refresh"), "true")
+	brand := strings.TrimSpace(r.URL.Query().Get("brand"))
+	source := strings.TrimSpace(r.URL.Query().Get("source"))
+	if source == "" {
+		source = strings.TrimSpace(r.URL.Query().Get("provider"))
+	}
+
+	cat := h.GLM.Registry.GetCatalog(r.Context(), force)
+	filtered := make([]ModelInfo, 0, len(cat.Models))
+	for _, m := range cat.Models {
+		if brand != "" && !strings.EqualFold(m.Brand, brand) {
+			continue
+		}
+		if source != "" && !strings.EqualFold(m.Source, source) && !strings.EqualFold(m.Provider, source) {
+			continue
+		}
+		filtered = append(filtered, m)
+	}
+
+	security.WriteJSON(w, http.StatusOK, map[string]any{
+		"models":     filtered,
+		"brands":     cat.Brands,
+		"sources":    cat.Sources,
+		"providers":  cat.Providers,
+		"updated_at": cat.UpdatedAt,
+		"total":      len(cat.Models),
+	})
+}
+
+// GenerateQuiz handles POST /api/quizzes/generate using the external GLM / dynamic model API.
 func (h *Handler) GenerateQuiz(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.CurrentUser(r.Context())
 	if !ok {
@@ -439,6 +474,10 @@ func (h *Handler) GenerateQuiz(w http.ResponseWriter, r *http.Request) {
 		NumQuestions int    `json:"num_questions"`
 		IsPublic     bool   `json:"is_public"`
 		Save         *bool  `json:"save"`
+		Model        string `json:"model"`
+		Source       string `json:"source"`
+		Provider     string `json:"provider"`
+		Brand        string `json:"brand"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		security.WriteJSONError(w, http.StatusBadRequest, "invalid JSON body")
@@ -465,7 +504,11 @@ func (h *Handler) GenerateQuiz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	gen, err := h.GLM.GenerateQuiz(r.Context(), req.Topic, req.Difficulty, req.NumQuestions)
+	source := strings.TrimSpace(req.Source)
+	if source == "" {
+		source = strings.TrimSpace(req.Provider)
+	}
+	gen, err := h.GLM.GenerateQuizWithOptions(r.Context(), req.Topic, req.Difficulty, req.NumQuestions, req.Model, source, req.Brand)
 	if err != nil {
 		security.WriteJSONError(w, http.StatusBadGateway, "GLM generator error: "+err.Error())
 		return

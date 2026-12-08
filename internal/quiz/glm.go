@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,9 +22,11 @@ type GLMClient struct {
 	Provider        string
 	DisableFallback bool
 	HTTPClient      *http.Client
+	Registry        *ModelRegistry
+	rr              atomic.Uint64
 }
 
-// NewGLMClient creates a GLMClient with safe timeouts.
+// NewGLMClient creates a GLMClient with safe timeouts and a live ModelRegistry.
 func NewGLMClient(apiURL, apiKey, model, provider string) *GLMClient {
 	return &GLMClient{
 		APIURL:   apiURL,
@@ -31,8 +34,16 @@ func NewGLMClient(apiURL, apiKey, model, provider string) *GLMClient {
 		Model:    model,
 		Provider: provider,
 		HTTPClient: &http.Client{
-			Timeout: 20 * time.Second,
+			Timeout: 60 * time.Second,
 		},
+		Registry: NewModelRegistry(apiURL, apiKey, model, provider),
+	}
+}
+
+// SetOpenCodeProxy configures the local opencode-unlimited-proxy endpoint and bearer key.
+func (c *GLMClient) SetOpenCodeProxy(proxyURL, apiKey string) {
+	if c.Registry != nil {
+		c.Registry.SetOpenCodeProxy(proxyURL, apiKey)
 	}
 }
 
@@ -60,8 +71,13 @@ type targetSpec struct {
 	timeout  time.Duration
 }
 
-// GenerateQuiz calls the external GLM API (and races fast keyless fallbacks if no API key is set).
+// GenerateQuiz calls the external GLM API using default auto routing.
 func (c *GLMClient) GenerateQuiz(ctx context.Context, topic, difficulty string, count int) (*GeneratedQuiz, error) {
+	return c.GenerateQuizWithOptions(ctx, topic, difficulty, count, "auto", "", "")
+}
+
+// GenerateQuizWithOptions supports explicit model selection, brand/provider filtering, or fast auto racing.
+func (c *GLMClient) GenerateQuizWithOptions(ctx context.Context, topic, difficulty string, count int, modelID, provider, brand string) (*GeneratedQuiz, error) {
 	systemPrompt := `You are a quiz generator API. Return ONLY valid JSON with no markdown fences or extra commentary.
 Schema:
 {
@@ -93,10 +109,14 @@ Return ONLY a valid JSON object (no markdown, no prose) matching this exact sche
 		model:    c.Model,
 		provider: c.Provider,
 		apiKey:   c.APIKey,
-		timeout:  15 * time.Second,
+		timeout:  18 * time.Second,
 	}
 
 	if strings.TrimSpace(c.APIKey) != "" || c.DisableFallback {
+		if m := strings.TrimSpace(modelID); m != "" && !strings.EqualFold(m, "auto") {
+			primary.model = m
+			primary.label = fmt.Sprintf("%s (%s)", m, nonEmpty(c.Provider, "direct"))
+		}
 		gen, err := c.tryTarget(ctx, primary, systemPrompt, userPrompt, topic)
 		if err != nil {
 			return nil, err
@@ -105,33 +125,146 @@ Return ONLY a valid JSON object (no markdown, no prose) matching this exact sche
 		return gen, nil
 	}
 
-	// Stage 1: Race the fastest endpoints concurrently; first valid JSON wins and cancels the rest.
-	fastStage := []targetSpec{
-		{
-			label:   "kilo-auto/free (Kilo Gateway)",
-			url:     "https://api.kilo.ai/api/gateway/chat/completions",
-			model:   "kilo-auto/free",
-			timeout: 12 * time.Second,
-		},
-		{
-			label:   "nemotron-3-nano-30b:free (Kilo Gateway)",
-			url:     "https://api.kilo.ai/api/gateway/chat/completions",
-			model:   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-			timeout: 12 * time.Second,
-		},
-		{
-			label:   "openrouter/free (Kilo Gateway)",
-			url:     "https://api.kilo.ai/api/gateway/chat/completions",
-			model:   "openrouter/free",
-			timeout: 12 * time.Second,
-		},
-		{
+	modelID = strings.TrimSpace(modelID)
+	source := strings.TrimSpace(provider)
+	brand = strings.TrimSpace(brand)
+
+	// Explicit model selected by user: route strictly to that allowlisted model from the dynamic catalog.
+	if modelID != "" && !strings.EqualFold(modelID, "auto") && c.Registry != nil {
+		mi, ok := c.Registry.ResolveModel(ctx, source, modelID)
+		if !ok {
+			return nil, fmt.Errorf("selected model %q is no longer available; refresh models and try again", modelID)
+		}
+		tgt := targetSpec{
+			label:    fmt.Sprintf("%s (%s)", mi.ID, nonEmpty(mi.Source, mi.Provider)),
+			url:      mi.Endpoint,
+			model:    mi.ID,
+			provider: mi.G4FProv,
+			apiKey:   mi.APIKey,
+			timeout:  55 * time.Second,
+		}
+		gen, err := c.tryTarget(ctx, tgt, systemPrompt, userPrompt, topic)
+		if err != nil {
+			return nil, fmt.Errorf("%s failed (%w) - upstream may be slow or rate-limited; switch Model to Auto or pick another model", tgt.label, err)
+		}
+		gen.GeneratedBy = tgt.label
+		return gen, nil
+	}
+
+	// Auto mode with brand or source filter: race up to 4 matching live models from the dynamic catalog.
+	if (brand != "" || source != "") && c.Registry != nil {
+		cat := c.Registry.GetCatalog(ctx, false)
+		filtered := make([]targetSpec, 0, 4)
+		for _, m := range cat.Models {
+			if brand != "" && !strings.EqualFold(m.Brand, brand) {
+				continue
+			}
+			if source != "" && !strings.EqualFold(m.Source, source) && !strings.EqualFold(m.Provider, source) {
+				continue
+			}
+			filtered = append(filtered, targetSpec{
+				label:    fmt.Sprintf("%s (%s)", m.ID, nonEmpty(m.Source, m.Provider)),
+				url:      m.Endpoint,
+				model:    m.ID,
+				provider: m.G4FProv,
+				apiKey:   m.APIKey,
+				timeout:  25 * time.Second,
+			})
+			if len(filtered) >= 4 {
+				break
+			}
+		}
+		if len(filtered) == 0 {
+			return nil, fmt.Errorf("no live models match source=%q brand=%q", source, brand)
+		}
+		gen, errs := c.raceTargets(ctx, filtered, systemPrompt, userPrompt, topic)
+		if gen != nil {
+			return gen, nil
+		}
+		return nil, fmt.Errorf("all matching models failed (%s)", strings.Join(errs, " | "))
+	}
+
+	// Build Stage 1 and Stage 2 dynamically from the live catalog (zero hardcoded stale model IDs)
+	// and limit OVH to at most 1 request per generation to avoid tripping its 2 RPM IP limit.
+	var openCodeModels, ovhModels, kiloModels, hordeModels, localModels []ModelInfo
+	if c.Registry != nil {
+		cat := c.Registry.GetCatalog(ctx, false)
+		for _, m := range cat.Models {
+			switch nonEmpty(m.Source, m.Provider) {
+			case "opencode-unlimited-proxy":
+				openCodeModels = append(openCodeModels, m)
+			case "OVH AI Endpoints":
+				ovhModels = append(ovhModels, m)
+			case "Kilo Gateway":
+				kiloModels = append(kiloModels, m)
+			case "AI Horde":
+				hordeModels = append(hordeModels, m)
+			default:
+				localModels = append(localModels, m)
+			}
+		}
+	}
+
+	pick := c.rr.Add(1)
+	fastStage := make([]targetSpec, 0, 4)
+
+	// Pick 1 live opencode-unlimited-proxy model if the local proxy is running.
+	var firstOpenCodeID string
+	if len(openCodeModels) > 0 {
+		m := pickPreferred(openCodeModels, []string{
+			"deepseek-v4.1-flash-free",
+			"mimo-v2.6-flash-free",
+			"nemotron-3.5-lightning-free",
+			"nemotron-3.5-super-vl-free",
+			"big-pickle",
+		}, pick)
+		firstOpenCodeID = m.ID
+		fastStage = append(fastStage, targetSpec{
+			label:   fmt.Sprintf("%s (%s)", m.ID, nonEmpty(m.Source, m.Provider)),
+			url:     m.Endpoint,
+			model:   m.ID,
+			apiKey:  m.APIKey,
+			timeout: 25 * time.Second,
+		})
+	}
+
+	// Include local g4f/GLM only if the local catalog probe found it online (avoids wasted connection refused errors).
+	if len(localModels) > 0 {
+		fastStage = append(fastStage, targetSpec{
 			label:    primary.label,
 			url:      primary.url,
 			model:    primary.model,
 			provider: primary.provider,
-			timeout:  10 * time.Second,
-		},
+			timeout:  22 * time.Second,
+		})
+	}
+
+	// Pick 1 live OVH model (prefer fast chat models, rotating each call).
+	if len(ovhModels) > 0 {
+		m := pickPreferred(ovhModels, []string{"Mistral-Small-3.2-24B-Instruct-2506", "Qwen3.5-9B", "Meta-Llama-3_3-70B-Instruct", "Qwen3.6-27B"}, pick)
+		fastStage = append(fastStage, targetSpec{
+			label:   fmt.Sprintf("%s (%s)", m.ID, nonEmpty(m.Source, m.Provider)),
+			url:     m.Endpoint,
+			model:   m.ID,
+			timeout: 25 * time.Second,
+		})
+	}
+
+	// Pick 1 live Kilo Gateway model (prefer kilo-auto/free or super-vl).
+	var firstKiloID string
+	if len(kiloModels) > 0 {
+		m := pickPreferred(kiloModels, []string{"kilo-auto/free", "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"}, pick)
+		firstKiloID = m.ID
+		fastStage = append(fastStage, targetSpec{
+			label:   fmt.Sprintf("%s (%s)", m.ID, nonEmpty(m.Source, m.Provider)),
+			url:     m.Endpoint,
+			model:   m.ID,
+			timeout: 28 * time.Second,
+		})
+	}
+
+	if len(fastStage) == 0 {
+		fastStage = append(fastStage, primary)
 	}
 
 	gen, stage1Errs := c.raceTargets(ctx, fastStage, systemPrompt, userPrompt, topic)
@@ -139,35 +272,87 @@ Return ONLY a valid JSON object (no markdown, no prose) matching this exact sche
 		return gen, nil
 	}
 
-	// Stage 2: Backup race only if all Stage 1 fast endpoints failed or rate-limited.
-	backupStage := []targetSpec{
-		{
-			label:   "ernie-5.5-flash-preview:free (Kilo Gateway)",
-			url:     "https://api.kilo.ai/api/gateway/chat/completions",
-			model:   "baidu/ernie-5.5-flash-preview:free",
-			timeout: 12 * time.Second,
-		},
-		{
-			label:   "nemotron-3.5-super-vl:free (Kilo Gateway)",
-			url:     "https://api.kilo.ai/api/gateway/chat/completions",
-			model:   "nvidia/nemotron-3.5-super-vl:free",
-			timeout: 12 * time.Second,
-		},
-		{
-			label:   "gpt-oss-120b (OVH AI Endpoints)",
-			url:     "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
-			model:   "gpt-oss-120b",
-			timeout: 12 * time.Second,
-		},
+	// Stage 2: Try a backup opencode-unlimited-proxy model, a different live Kilo model, + 1 low-queue AI Horde model.
+	backupStage := make([]targetSpec, 0, 4)
+	for _, m := range openCodeModels {
+		if m.ID == firstOpenCodeID {
+			continue
+		}
+		backupStage = append(backupStage, targetSpec{
+			label:   fmt.Sprintf("%s (%s)", m.ID, nonEmpty(m.Source, m.Provider)),
+			url:     m.Endpoint,
+			model:   m.ID,
+			apiKey:  m.APIKey,
+			timeout: 30 * time.Second,
+		})
+		break
+	}
+	for _, m := range kiloModels {
+		if m.ID == firstKiloID {
+			continue
+		}
+		if strings.Contains(m.ID, "nemotron-3.5-super-vl") || strings.Contains(m.ID, "nemotron-3-nano") || m.ID == "kilo-auto/free" || m.ID == "openrouter/free" {
+			backupStage = append(backupStage, targetSpec{
+				label:   fmt.Sprintf("%s (%s)", m.ID, nonEmpty(m.Source, m.Provider)),
+				url:     m.Endpoint,
+				model:   m.ID,
+				timeout: 30 * time.Second,
+			})
+			if len(backupStage) >= 3 {
+				break
+			}
+		}
+	}
+	if len(hordeModels) > 0 {
+		hm := pickAIHordeModel(hordeModels, pick)
+		backupStage = append(backupStage, targetSpec{
+			label:   fmt.Sprintf("%s (%s)", hm.ID, nonEmpty(hm.Source, hm.Provider)),
+			url:     hm.Endpoint,
+			model:   hm.ID,
+			timeout: 35 * time.Second,
+		})
 	}
 
-	gen, stage2Errs := c.raceTargets(ctx, backupStage, systemPrompt, userPrompt, topic)
-	if gen != nil {
-		return gen, nil
+	if len(backupStage) > 0 {
+		gen, stage2Errs := c.raceTargets(ctx, backupStage, systemPrompt, userPrompt, topic)
+		if gen != nil {
+			return gen, nil
+		}
+		stage1Errs = append(stage1Errs, stage2Errs...)
 	}
 
-	allErrs := append(stage1Errs, stage2Errs...)
-	return nil, fmt.Errorf("all quiz generation endpoints failed (%s)", strings.Join(allErrs, " | "))
+	return nil, fmt.Errorf("all keyless endpoints failed or rate-limited (%s). Tip: start local g4f on port 1337 or set GLM_API_KEY", strings.Join(stage1Errs, " | "))
+}
+
+func pickPreferred(models []ModelInfo, preferred []string, seed uint64) ModelInfo {
+	avail := make([]ModelInfo, 0, len(preferred))
+	for _, want := range preferred {
+		for _, m := range models {
+			if m.ID == want {
+				avail = append(avail, m)
+				break
+			}
+		}
+	}
+	if len(avail) > 0 {
+		return avail[seed%uint64(len(avail))]
+	}
+	return models[seed%uint64(len(models))]
+}
+
+func pickAIHordeModel(models []ModelInfo, seed uint64) ModelInfo {
+	good := make([]ModelInfo, 0, len(models))
+	for _, m := range models {
+		low := strings.ToLower(m.ID)
+		if strings.Contains(low, "debug-") || strings.Contains(low, "0.6b") || strings.Contains(low, "1.7b") {
+			continue
+		}
+		good = append(good, m)
+	}
+	if len(good) > 0 {
+		return good[seed%uint64(len(good))]
+	}
+	return models[seed%uint64(len(models))]
 }
 
 func (c *GLMClient) raceTargets(ctx context.Context, targets []targetSpec, systemPrompt, userPrompt, topic string) (*GeneratedQuiz, []string) {
