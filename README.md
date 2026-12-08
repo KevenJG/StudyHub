@@ -62,7 +62,7 @@ Open `http://localhost:8090` in your browser. SQLite creates `studyhub.db` autom
 - Member: `alice` / `Member123!`
 
 ## Environment variables
-
+(models use g4f)
 | Variable | Default |
 |---|---|
 | `PORT` | `8090` |
