@@ -478,7 +478,7 @@
         <nav id="nav-tabs" class="segmented hidden" aria-label="Workspace">
           <button type="button" data-tab="quizzes" class="active">Quizzes</button>
           <button type="button" data-tab="notes">Notes<span class="wip-tag">(WIP)</span></button>
-          <button type="button" data-tab="flashcards">Flashcards<span class="wip-tag">(WIP)</span></button>
+          <button type="button" data-tab="flashcards">Flashcards</button>
           <button type="button" data-tab="admin" id="admin-tab-btn" class="hidden">Admin</button>
         </nav>
       </div>
@@ -663,19 +663,88 @@
       </div>
     </section>
 
-    <!-- Flashcards Tab (WIP) -->
-    <section id="tab-flashcards" class="hidden">
-      <div class="panel stack">
-        <h1 style="margin:0;">Flashcards (WIP)</h1>
-        <p class="muted" style="margin:0; max-width:60ch;">
-          The <code>flashcard_decks</code> and <code>flashcards</code> tables are migrated. Requests to <code>/api/flashcards</code> return <code>501 Not Implemented</code> while Member 3 builds this feature.
-        </p>
-        <div>
-          <button type="button" id="probe-fc-btn" class="btn">Check /api/flashcards</button>
-        </div>
-        <pre id="fc-wip-out" class="hidden"></pre>
+    
+<!-- Flashcards Tab -->
+<section id="tab-flashcards" class="hidden">
+  <div class="panel stack">
+    <div class="row-between">
+      <div>
+        <h1 style="margin:0;">AI Flashcard Generator</h1>
+        <p class="muted">Create, save and study your flashcards.</p>
       </div>
-    </section>
+      <button type="button" class="btn" id="fc-refresh">Refresh decks</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="fc-topic">Topic</label>
+        <input id="fc-topic" placeholder="e.g. Machine Learning" />
+      </div>
+      <div class="field">
+        <label for="fc-count">Number of cards</label>
+        <input id="fc-count" type="number" min="5" max="30" value="10" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="fc-material">Study material (optional)</label>
+      <textarea id="fc-material" rows="5"
+        placeholder="Paste your notes or study material here..."></textarea>
+    </div>
+
+    <div class="field">
+      <label for="fc-difficulty">Difficulty</label>
+      <select id="fc-difficulty">
+        <option value="easy">Easy</option>
+        <option value="medium" selected>Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+    </div>
+
+    <button type="button" class="btn btn-primary" id="fc-generate">
+      Generate AI Flashcards
+    </button>
+
+    <div id="fc-status" class="status hidden" role="status"></div>
+
+    <hr />
+
+    <h2>My Flashcard Decks</h2>
+    <div id="fc-decks" class="stack">
+      <p class="muted">Loading decks...</p>
+    </div>
+
+    <hr />
+
+    <div id="fc-study" class="stack hidden">
+      <div class="row-between">
+        <h2 id="fc-deck-title">Flashcard Deck</h2>
+        <button type="button" class="btn" id="fc-close">Close</button>
+      </div>
+
+      <p class="muted" id="fc-progress"></p>
+
+      <div class="panel stack" id="fc-card"
+        style="min-height:180px; cursor:pointer; text-align:center;"
+        role="button" tabindex="0">
+        <p class="muted" id="fc-card-label">QUESTION</p>
+        <h2 id="fc-card-front">Your question appears here</h2>
+        <p id="fc-card-back" class="hidden"></p>
+        <p class="muted">Click the card to reveal the answer</p>
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn" id="fc-prev">Previous</button>
+        <button type="button" class="btn btn-primary" id="fc-next">Next</button>
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn" id="fc-edit">Edit deck</button>
+        <button type="button" class="btn" id="fc-delete">Delete deck</button>
+      </div>
+    </div>
+  </div>
+</section>
 
     <!-- Admin Tab -->
     <section id="tab-admin" class="hidden">
