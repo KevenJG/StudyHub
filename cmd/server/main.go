@@ -9,6 +9,7 @@ import (
 	"studyhub/internal/auth"
 	"studyhub/internal/config"
 	"studyhub/internal/db"
+	"studyhub/internal/flashcards"
 	"studyhub/internal/quiz"
 	"studyhub/internal/security"
 	"studyhub/internal/wip"
@@ -34,6 +35,10 @@ func main() {
 		DB:  conn,
 		GLM: glmClient,
 	}
+	flashcardHandler := &flashcards.Handler{
+    DB:  conn,
+    GLM: glmClient,
+}
 
 	authLimiter := security.NewRateLimiter(20, time.Minute)
 	genLimiter := security.NewRateLimiter(15, time.Minute)
@@ -69,10 +74,13 @@ func main() {
 	mux.HandleFunc("/api/notes", authSvc.RequireAuth(wip.NotesWIP))
 	mux.HandleFunc("/api/notes/{id}", authSvc.RequireAuth(wip.NotesWIP))
 
-	// Member 3: Flashcards (WIP)
-	mux.HandleFunc("/api/flashcards", authSvc.RequireAuth(wip.FlashcardsWIP))
-	mux.HandleFunc("/api/flashcards/{id}", authSvc.RequireAuth(wip.FlashcardsWIP))
-
+	// Member 3: Flashcards CRUD + AI generation
+ 	mux.HandleFunc("GET /api/flashcards", apiLimiter.Middleware(authSvc.RequireAuth(flashcardHandler.List)))
+	mux.HandleFunc("POST /api/flashcards", apiLimiter.Middleware(authSvc.RequireAuth(flashcardHandler.Create)))
+	mux.HandleFunc("POST /api/flashcards/generate", genLimiter.Middleware(authSvc.RequireAuth(flashcardHandler.Generate)))
+	mux.HandleFunc("GET /api/flashcards/{id}", apiLimiter.Middleware(authSvc.RequireAuth(flashcardHandler.Get)))
+	mux.HandleFunc("PUT /api/flashcards/{id}", apiLimiter.Middleware(authSvc.RequireAuth(flashcardHandler.Update)))
+	mux.HandleFunc("DELETE /api/flashcards/{id}", apiLimiter.Middleware(authSvc.RequireAuth(flashcardHandler.Delete)))
 	// Frontend SPA
 	staticFS, err := fs.Sub(web.Assets, ".")
 	if err != nil {
