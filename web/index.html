@@ -1433,6 +1433,199 @@
     }
 
     checkSession();
+    
+// ===== FLASHCARD FUNCTIONALITY =====
+
+let fcDecks = [];
+let fcCurrentDeck = null;
+let fcCurrentIndex = 0;
+let fcRevealed = false;
+
+function fcStatus(message, error = false) {
+    const el = document.getElementById('fc-status');
+    el.textContent = message;
+    el.classList.remove('hidden');
+    el.classList.toggle('err', error);
+    el.classList.toggle('ok', !error);
+}
+
+async function fcLoadDecks() {
+    const container = document.getElementById('fc-decks');
+    container.textContent = 'Loading decks...';
+
+    try {
+        const data = await api('/api/flashcards');
+        fcDecks = data.decks || [];
+
+        container.replaceChildren();
+
+        if (!fcDecks.length) {
+            container.textContent = 'No decks yet. Generate your first flashcards!';
+            return;
+        }
+
+        fcDecks.forEach(deck => {
+            const card = document.createElement('div');
+            card.className = 'panel row-between';
+
+            const info = document.createElement('div');
+            const title = document.createElement('strong');
+            title.textContent = deck.title;
+            const description = document.createElement('p');
+            description.className = 'muted';
+            description.textContent = deck.description || '';
+
+            info.append(title, description);
+
+            const open = document.createElement('button');
+            open.className = 'btn btn-primary';
+            open.textContent = 'Study';
+            open.onclick = () => fcOpenDeck(deck.id);
+
+            card.append(info, open);
+            container.append(card);
+        });
+    } catch (error) {
+        container.textContent = error.message;
+    }
+}
+
+async function fcGenerate() {
+    const topic = document.getElementById('fc-topic').value.trim();
+    const material = document.getElementById('fc-material').value.trim();
+    const count = Number(document.getElementById('fc-count').value);
+    const difficulty = document.getElementById('fc-difficulty').value;
+
+    if (!topic) {
+        fcStatus('Please enter a topic.', true);
+        return;
+    }
+
+    if (!Number.isInteger(count) || count < 5 || count > 30) {
+        fcStatus('Choose between 5 and 30 cards.', true);
+        return;
+    }
+
+    const button = document.getElementById('fc-generate');
+    button.disabled = true;
+    button.textContent = 'Generating...';
+
+    try {
+        await api('/api/flashcards/generate', {
+            method: 'POST',
+            body: JSON.stringify({
+                topic,
+                material,
+                count,
+                difficulty
+            })
+        });
+
+        fcStatus('Flashcards generated and saved successfully!');
+        await fcLoadDecks();
+    } catch (error) {
+        fcStatus(error.message, true);
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Generate AI Flashcards';
+    }
+}
+
+async function fcOpenDeck(id) {
+    try {
+        const data = await api('/api/flashcards/' + encodeURIComponent(id));
+        fcCurrentDeck = data.deck;
+        fcCurrentIndex = 0;
+
+        document.getElementById('fc-study').classList.remove('hidden');
+        document.getElementById('fc-deck-title').textContent =
+            fcCurrentDeck.title;
+
+        fcRenderCard();
+    } catch (error) {
+        fcStatus(error.message, true);
+    }
+}
+
+function fcRenderCard() {
+    const cards = fcCurrentDeck?.flashcards || [];
+    const front = document.getElementById('fc-card-front');
+    const back = document.getElementById('fc-card-back');
+
+    if (!cards.length) {
+        front.textContent = 'This deck has no cards.';
+        back.classList.add('hidden');
+        return;
+    }
+
+    const current = cards[fcCurrentIndex];
+    fcRevealed = false;
+
+    front.textContent = current.front;
+    back.textContent = current.back;
+    back.classList.add('hidden');
+
+    document.getElementById('fc-progress').textContent =
+        `Card ${fcCurrentIndex + 1} of ${cards.length}`;
+
+    document.getElementById('fc-card-label').textContent = 'QUESTION';
+}
+
+function fcFlipCard() {
+    const back = document.getElementById('fc-card-back');
+    if (!fcCurrentDeck?.flashcards?.length) return;
+
+    fcRevealed = !fcRevealed;
+    back.classList.toggle('hidden', !fcRevealed);
+
+    document.getElementById('fc-card-label').textContent =
+        fcRevealed ? 'ANSWER' : 'QUESTION';
+}
+
+function fcNext() {
+    const cards = fcCurrentDeck?.flashcards || [];
+    if (!cards.length) return;
+
+    fcCurrentIndex = (fcCurrentIndex + 1) % cards.length;
+    fcRenderCard();
+}
+
+function fcPrevious() {
+    const cards = fcCurrentDeck?.flashcards || [];
+    if (!cards.length) return;
+
+    fcCurrentIndex = (fcCurrentIndex - 1 + cards.length) % cards.length;
+    fcRenderCard();
+}
+
+async function fcDeleteDeck() {
+    if (!fcCurrentDeck) return;
+    if (!confirm('Are you sure you want to delete this deck?')) return;
+
+    try {
+        await api('/api/flashcards/' + encodeURIComponent(fcCurrentDeck.id), {
+            method: 'DELETE'
+        });
+
+        fcCurrentDeck = null;
+        document.getElementById('fc-study').classList.add('hidden');
+        fcStatus('Deck deleted.');
+        await fcLoadDecks();
+    } catch (error) {
+        fcStatus(error.message, true);
+    }
+}
+
+document.getElementById('fc-generate').addEventListener('click', fcGenerate);
+document.getElementById('fc-refresh').addEventListener('click', fcLoadDecks);
+document.getElementById('fc-card').addEventListener('click', fcFlipCard);
+document.getElementById('fc-next').addEventListener('click', fcNext);
+document.getElementById('fc-prev').addEventListener('click', fcPrevious);
+document.getElementById('fc-close').addEventListener('click', () => {
+    document.getElementById('fc-study').classList.add('hidden');
+});
+document.getElementById('fc-delete').addEventListener('click', fcDeleteDeck);
+
   </script>
 </body>
 </html>
