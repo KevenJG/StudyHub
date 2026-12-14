@@ -127,7 +127,7 @@
     }
 
     /* Controls */
-    button, input, select {
+    button, input, select, textarea {
       font: inherit;
       font-size: var(--text-body);
       color: var(--text);
@@ -138,7 +138,8 @@
     input[type="password"],
     input[type="number"],
     input:not([type]),
-    select {
+    select,
+    textarea {
       width: 100%;
       background: var(--surface);
       border: 1px solid var(--border-strong);
@@ -148,7 +149,7 @@
       transition: border-color 150ms var(--ease);
     }
 
-    input:focus, select:focus {
+    input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--accent);
     }
@@ -454,6 +455,102 @@
       margin: 12px 0 0;
     }
 
+    /* Notes workspace */
+    .dropzone {
+      display: block;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 18px 14px;
+      background: var(--surface-subtle);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-tint);
+    }
+    .file-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .file-pill {
+      font-size: var(--text-sm);
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--accent-tint);
+      border: 1px solid #99f6e4;
+      color: var(--accent-hover);
+    }
+    .note-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--surface-subtle);
+    }
+    .note-tag.ai {
+      border-color: #99f6e4;
+      background: var(--accent-tint);
+      color: var(--accent-hover);
+    }
+    .note-tag.pub {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chip-btn:hover { background: var(--surface-subtle); border-color: var(--accent); }
+    .note-textarea {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.875rem;
+      resize: vertical;
+    }
+    .note-preview {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      min-height: 200px;
+      overflow-wrap: anywhere;
+    }
+    .note-preview h1, .note-preview h2, .note-preview h3, .note-preview h4 {
+      margin: 14px 0 6px;
+      font-weight: 600;
+    }
+    .note-preview h1:first-child, .note-preview h2:first-child, .note-preview h3:first-child { margin-top: 0; }
+    .note-preview p { margin: 8px 0; }
+    .note-preview ul, .note-preview ol { margin: 8px 0; padding-left: 22px; }
+    .note-preview li { margin: 4px 0; }
+    .note-preview blockquote {
+      margin: 10px 0;
+      padding: 6px 12px;
+      border-left: 3px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface);
+    }
+    .note-preview pre {
+      margin: 8px 0;
+      background: var(--surface);
+    }
+    .note-preview pre code { background: none; padding: 0; }
+    .ai-box {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: var(--radius);
+      border: 1px solid #99f6e4;
+      background: var(--accent-tint);
+    }
+
     @media (max-width: 840px) {
       .header-inner { padding: 12px 16px; }
       main { padding: 16px; }
@@ -477,7 +574,7 @@
         <a href="#top" class="brand" id="brand-link">StudyHub</a>
         <nav id="nav-tabs" class="segmented hidden" aria-label="Workspace">
           <button type="button" data-tab="quizzes" class="active">Quizzes</button>
-          <button type="button" data-tab="notes">Notes<span class="wip-tag">(WIP)</span></button>
+          <button type="button" data-tab="notes">Notes</button>
           <button type="button" data-tab="flashcards">Flashcards<span class="wip-tag">(WIP)</span></button>
           <button type="button" data-tab="admin" id="admin-tab-btn" class="hidden">Admin</button>
         </nav>
@@ -649,17 +746,215 @@
       </div>
     </section>
 
-    <!-- Notes Tab (WIP) -->
+    <!-- Notes Tab -->
     <section id="tab-notes" class="hidden">
-      <div class="panel stack">
-        <h1 style="margin:0;">Notes (WIP)</h1>
-        <p class="muted" style="margin:0; max-width:60ch;">
-          The <code>notes</code> table is migrated. Requests to <code>/api/notes</code> return <code>501 Not Implemented</code> while Member 2 builds this feature.
-        </p>
-        <div>
-          <button type="button" id="probe-notes-btn" class="btn">Check /api/notes</button>
+      <div class="workspace-grid">
+        <!-- Left: Notes Library + Active Note Editor & AI Assistant -->
+        <div class="stack-lg">
+          <div class="panel">
+            <div class="row-between" style="margin-bottom:16px;">
+              <h1 style="margin:0;">Notes</h1>
+              <div class="row" style="flex:1; max-width:340px; justify-content:flex-end;">
+                <input id="note-search" placeholder="Filter notes..." aria-label="Filter notes" style="max-width:220px;" />
+                <button type="button" id="refresh-notes-btn" class="btn">Refresh</button>
+              </div>
+            </div>
+            <div id="notes-list" class="quiz-list"></div>
+          </div>
+
+          <div id="note-editor-card" class="panel hidden">
+            <div class="row-between" style="margin-bottom:16px;">
+              <div>
+                <h2 id="note-editor-heading" style="margin:0 0 4px;">Note</h2>
+                <div id="note-editor-meta" class="muted"></div>
+              </div>
+              <div class="row">
+                <div class="segmented" role="tablist" aria-label="Note view mode">
+                  <button type="button" id="note-mode-edit" class="active" role="tab">Edit</button>
+                  <button type="button" id="note-mode-preview" role="tab">Preview</button>
+                </div>
+                <button type="button" id="note-close-btn" class="btn">Close</button>
+              </div>
+            </div>
+
+            <div id="note-preview-pane" class="note-preview hidden"></div>
+
+            <form id="note-edit-form" class="stack">
+              <div class="field">
+                <label for="note-edit-title">Title</label>
+                <input id="note-edit-title" required minlength="2" maxlength="160" />
+              </div>
+              <div class="field">
+                <label for="note-edit-content">Content (Markdown)</label>
+                <textarea id="note-edit-content" class="note-textarea" rows="13" required></textarea>
+              </div>
+              <div class="row-between">
+                <label class="check-label">
+                  <input id="note-edit-public" type="checkbox" />
+                  Make note public
+                </label>
+                <span id="note-edit-stats" class="muted"></span>
+              </div>
+              <div class="row">
+                <button type="submit" class="btn btn-primary" id="note-save-btn">Save manual changes</button>
+              </div>
+            </form>
+
+            <div id="note-ai-edit-box" class="ai-box stack">
+              <div class="row-between">
+                <strong style="color:var(--accent-hover);">Edit this note with AI</strong>
+                <span class="muted">Uses your current editor text</span>
+              </div>
+
+              <div class="chip-row" id="note-ai-chips">
+                <button type="button" class="chip-btn" data-prompt="Summarize this note into concise bullet points with a key takeaways section.">Summarize</button>
+                <button type="button" class="chip-btn" data-prompt="Reorganize into clear Markdown headings, bullet points, and bold key terms.">Clean formatting</button>
+                <button type="button" class="chip-btn" data-prompt="Simplify the explanations so they are easier to understand, keeping all core facts.">Simplify</button>
+                <button type="button" class="chip-btn" data-prompt="Add a section at the bottom with 5 practice review questions and brief answers based on these notes.">Add review Q&amp;A</button>
+                <button type="button" class="chip-btn" data-prompt="Expand each topic with concrete examples and key definitions.">Add examples</button>
+              </div>
+
+              <div class="field">
+                <label for="note-ai-prompt">AI edit prompt</label>
+                <textarea id="note-ai-prompt" rows="3" maxlength="2000" placeholder="Tell the AI how to update this note (e.g., Turn into Cornell notes, clarify section 2, add formulas)..."></textarea>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="note-ai-source">Source</label>
+                  <select id="note-ai-source">
+                    <option value="">All sources</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="note-ai-brand">Brand</label>
+                  <select id="note-ai-brand">
+                    <option value="">All brands</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="row-between">
+                  <label for="note-ai-model">Model</label>
+                  <button type="button" id="note-ai-refresh-models-btn" class="btn" style="padding:4px 10px;">Refresh</button>
+                </div>
+                <select id="note-ai-model">
+                  <option value="auto">Auto (fastest available)</option>
+                </select>
+              </div>
+
+              <div class="row-between">
+                <label id="note-ai-source-wrap" class="check-label hidden">
+                  <input id="note-ai-use-source" type="checkbox" checked />
+                  Include original uploaded file text as context
+                </label>
+                <div class="row">
+                  <label for="note-ai-extra-files" class="muted">Attach extra file (optional):</label>
+                  <input id="note-ai-extra-files" type="file" multiple accept=".txt,.md,.markdown,.pdf,.docx,.pptx,.html,.htm,.csv,.tsv,.json,.xml,.tex,.yaml,.yml,.log,.rst,.py,.go,.js,.ts,.java,.c,.cpp,.sql" style="width:auto;" />
+                </div>
+              </div>
+
+              <div class="row">
+                <button type="button" class="btn btn-primary" id="note-ai-btn">Ask AI to edit note</button>
+                <button type="button" class="btn hidden" id="note-ai-undo-btn">Undo last AI edit</button>
+              </div>
+
+              <div id="note-ai-status" class="status info hidden" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="note-ai-status-text">AI is editing your note...</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <pre id="notes-wip-out" class="hidden"></pre>
+
+        <!-- Right: Unified New Note Panel (Upload | Manual) -->
+        <div class="panel stack">
+          <div class="row-between">
+            <h2 style="margin:0;">New note</h2>
+            <div class="segmented" role="tablist" aria-label="Note creation mode">
+              <button type="button" id="note-mode-upload-btn" class="active" role="tab" aria-selected="true">Upload files</button>
+              <button type="button" id="note-mode-manual-btn" role="tab" aria-selected="false">Manual</button>
+            </div>
+          </div>
+
+          <!-- Upload Files -> AI Notes Form -->
+          <form id="note-upload-form" class="stack">
+            <p class="muted" style="margin:0;">
+              Upload <code>.pdf</code>, <code>.docx</code>, <code>.pptx</code>, <code>.txt</code>, <code>.md</code>, <code>.html</code>, <code>.csv</code>, <code>.tex</code>, or code files and the AI turns them into notes.
+            </p>
+            <label for="note-files" id="note-dropzone" class="dropzone">
+              <strong>Choose files or drag &amp; drop here</strong>
+              <div class="muted" style="margin-top:4px;">Up to 5 files, max 5 MB each</div>
+            </label>
+            <input id="note-files" type="file" multiple class="hidden" accept=".txt,.md,.markdown,.pdf,.docx,.pptx,.html,.htm,.csv,.tsv,.json,.xml,.tex,.yaml,.yml,.log,.rst,.py,.go,.js,.ts,.java,.c,.cpp,.sql" />
+            <div id="note-selected-files" class="file-list"></div>
+
+            <div class="field">
+              <label for="note-upload-title">Title (optional — AI generates one if blank)</label>
+              <input id="note-upload-title" maxlength="160" placeholder="e.g. Week 4 Operating Systems Notes" />
+            </div>
+
+            <div class="field">
+              <label for="note-upload-prompt">Instructions for AI (optional)</label>
+              <input id="note-upload-prompt" maxlength="2000" placeholder="Summarize key concepts, definitions, and formulas" />
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="note-up-source">Source</label>
+                <select id="note-up-source">
+                  <option value="">All sources</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="note-up-brand">Brand</label>
+                <select id="note-up-brand">
+                  <option value="">All brands</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="row-between">
+                <label for="note-up-model">Model</label>
+                <button type="button" id="note-up-refresh-models-btn" class="btn" style="padding:4px 10px;">Refresh</button>
+              </div>
+              <select id="note-up-model">
+                <option value="auto">Auto (fastest available)</option>
+              </select>
+            </div>
+
+            <label class="check-label">
+              <input id="note-upload-public" type="checkbox" />
+              Make note public
+            </label>
+
+            <button type="submit" class="btn btn-primary btn-full" id="note-upload-btn">Upload &amp; convert to notes</button>
+
+            <div id="note-upload-status" class="status info hidden" role="status">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="note-upload-status-text">Reading files and generating notes...</span>
+            </div>
+          </form>
+
+          <!-- Manual Note Form -->
+          <form id="note-manual-form" class="stack hidden">
+            <div class="field">
+              <label for="note-man-title">Title</label>
+              <input id="note-man-title" required minlength="2" maxlength="160" placeholder="Lecture summary" />
+            </div>
+            <div class="field">
+              <label for="note-man-content">Content (Markdown supported)</label>
+              <textarea id="note-man-content" class="note-textarea" rows="9" required placeholder="## Key Points&#10;- ..."></textarea>
+            </div>
+            <label class="check-label">
+              <input id="note-man-public" type="checkbox" />
+              Make note public
+            </label>
+            <button type="submit" class="btn btn-primary btn-full">Save note</button>
+          </form>
+        </div>
       </div>
     </section>
 
@@ -710,7 +1005,8 @@
     }
 
     async function api(path, opts = {}) {
-      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+      const headers = Object.assign(isFormData ? {} : { 'Content-Type': 'application/json' }, opts.headers || {});
       if (state.csrfToken && opts.method && opts.method !== 'GET') {
         headers['X-CSRF-Token'] = state.csrfToken;
       }
@@ -802,7 +1098,11 @@
         await api('/api/auth/logout', { method: 'POST' });
         state.user = null;
         state.csrfToken = '';
+        notesState.items = [];
+        notesState.activeNote = null;
+        notesState.undoSnapshot = null;
         document.getElementById('quiz-runner-card').classList.add('hidden');
+        document.getElementById('note-editor-card').classList.add('hidden');
         renderUserBar();
         showStatus('Logged out.');
       };
@@ -822,6 +1122,10 @@
       if (name === 'quizzes') {
         loadQuizzes();
         loadModels(false);
+      }
+      if (name === 'notes') {
+        loadNotes();
+        loadNoteModels(false);
       }
       if (name === 'admin') loadAdminUsers();
     }
@@ -1308,13 +1612,721 @@
       }
     }
 
-    // WIP probes
-    document.getElementById('probe-notes-btn').addEventListener('click', async () => {
-      const res = await fetch('/api/notes', { credentials: 'same-origin' });
-      const out = document.getElementById('notes-wip-out');
-      out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
-      out.classList.remove('hidden');
+    // Notes Feature
+    const notesState = {
+      items: [],
+      activeNote: null,
+      mode: 'edit',
+      selectedFiles: [],
+      undoSnapshot: null,
+    };
+
+    const NOTE_MAX_FILE_BYTES = 5 * 1024 * 1024;
+    const NOTE_MAX_FILES = 5;
+    const NOTE_MAX_TOTAL_BYTES = NOTE_MAX_FILE_BYTES * NOTE_MAX_FILES;
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function renderSelectedFiles() {
+      const wrap = document.getElementById('note-selected-files');
+      wrap.replaceChildren();
+      notesState.selectedFiles.forEach((f, idx) => {
+        const pill = document.createElement('span');
+        pill.className = 'file-pill';
+        pill.textContent = `${f.name} (${formatBytes(f.size)})`;
+        wrap.appendChild(pill);
+      });
+    }
+
+    function setSelectedFiles(fileList) {
+      const incoming = Array.from(fileList || []);
+      const tooBig = incoming.filter(f => f.size > NOTE_MAX_FILE_BYTES);
+      const accepted = incoming.filter(f => f.size <= NOTE_MAX_FILE_BYTES).slice(0, NOTE_MAX_FILES);
+      notesState.selectedFiles = accepted;
+      renderSelectedFiles();
+
+      if (tooBig.length) {
+        showStatus('Skipped too-large file(s) — max 5 MB each: ' + tooBig.map(f => `${f.name} (${formatBytes(f.size)})`).join(', '), true);
+      } else if (incoming.length > NOTE_MAX_FILES) {
+        showStatus(`Only the first ${NOTE_MAX_FILES} files were kept.`, true);
+      }
+    }
+
+    const noteFilesInput = document.getElementById('note-files');
+    const noteDropzone = document.getElementById('note-dropzone');
+
+    noteFilesInput.addEventListener('change', (e) => setSelectedFiles(e.target.files));
+    noteDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      noteDropzone.classList.add('dragover');
     });
+    noteDropzone.addEventListener('dragleave', () => noteDropzone.classList.remove('dragover'));
+    noteDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      noteDropzone.classList.remove('dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        setSelectedFiles(e.dataTransfer.files);
+      }
+    });
+
+    document.getElementById('note-upload-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus();
+      if (!notesState.selectedFiles.length) {
+        showStatus('Please choose at least one file to upload.', true);
+        return;
+      }
+      const tooLarge = notesState.selectedFiles.find(f => f.size > NOTE_MAX_FILE_BYTES);
+      if (tooLarge) {
+        showStatus(`"${tooLarge.name}" is ${formatBytes(tooLarge.size)}; the limit is 5 MB per file.`, true);
+        return;
+      }
+      const totalBytes = notesState.selectedFiles.reduce((sum, f) => sum + f.size, 0);
+      if (totalBytes > NOTE_MAX_TOTAL_BYTES) {
+        showStatus(`Selected files total ${formatBytes(totalBytes)}; the limit is ${formatBytes(NOTE_MAX_TOTAL_BYTES)}.`, true);
+        return;
+      }
+
+      const fd = new FormData();
+      notesState.selectedFiles.forEach(f => fd.append('files', f));
+      const title = document.getElementById('note-upload-title').value.trim();
+      const prompt = document.getElementById('note-upload-prompt').value.trim();
+      if (title) fd.append('title', title);
+      if (prompt) fd.append('prompt', prompt);
+      fd.append('is_public', document.getElementById('note-upload-public').checked ? 'true' : 'false');
+      appendNoteAIOptions(fd, 'note-up');
+
+      const btn = document.getElementById('note-upload-btn');
+      const statusBox = document.getElementById('note-upload-status');
+      const statusText = document.getElementById('note-upload-status-text');
+      btn.disabled = true;
+      btn.textContent = 'Converting...';
+      statusText.textContent = `Reading ${notesState.selectedFiles.length} file(s) and generating notes...`;
+      statusBox.classList.remove('hidden');
+
+      try {
+        const data = await api('/api/notes/upload', { method: 'POST', body: fd });
+        showStatus('Converted file(s) into notes: ' + data.note.title + (data.generated_by ? ' (' + data.generated_by + ')' : ''));
+        e.target.reset();
+        setSelectedFiles([]);
+        await loadNotes();
+        openNoteEditor(data.note.id, 'preview');
+      } catch (err) {
+        showStatus(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Upload & convert to notes';
+        statusBox.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('note-manual-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus();
+      try {
+        const data = await api('/api/notes', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: document.getElementById('note-man-title').value,
+            content: document.getElementById('note-man-content').value,
+            is_public: document.getElementById('note-man-public').checked,
+          }),
+        });
+        showStatus('Saved note: ' + data.note.title);
+        e.target.reset();
+        await loadNotes();
+        openNoteEditor(data.note.id, 'edit');
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    });
+
+    function sourceLabel(src) {
+      if (src === 'file_ai') return 'File -> AI';
+      if (src === 'ai_edited') return 'AI Edited';
+      return 'Manual';
+    }
+
+    function renderNotesList() {
+      const list = document.getElementById('notes-list');
+      list.replaceChildren();
+      const q = document.getElementById('note-search').value.trim().toLowerCase();
+      const filtered = notesState.items.filter(n => {
+        if (!q) return true;
+        return (n.title || '').toLowerCase().includes(q)
+          || (n.excerpt || '').toLowerCase().includes(q)
+          || (n.source_filename || '').toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = notesState.items.length ? 'No notes match your filter.' : 'No notes yet. Upload a file or create one above.';
+        list.appendChild(p);
+        return;
+      }
+
+      filtered.forEach(n => {
+        const item = document.createElement('div');
+        item.className = 'quiz-item';
+
+        const left = document.createElement('div');
+        left.style.flex = '1';
+        left.style.minWidth = '220px';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'row';
+        titleRow.style.gap = '8px';
+        const title = document.createElement('strong');
+        title.textContent = n.title;
+        const srcTag = document.createElement('span');
+        srcTag.className = 'note-tag' + (n.source_type !== 'manual' ? ' ai' : '');
+        srcTag.textContent = sourceLabel(n.source_type);
+        titleRow.append(title, srcTag);
+
+        if (n.is_public) {
+          const pubTag = document.createElement('span');
+          pubTag.className = 'note-tag pub';
+          pubTag.textContent = 'Public';
+          titleRow.appendChild(pubTag);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'muted';
+        meta.style.margin = '4px 0 2px';
+        meta.textContent = `by ${n.owner_username}${n.source_filename ? ' • from ' + n.source_filename : ''} • updated ${n.updated_at}`;
+
+        const excerpt = document.createElement('div');
+        excerpt.className = 'muted';
+        excerpt.style.margin = '0';
+        excerpt.style.fontSize = '0.84rem';
+        excerpt.textContent = n.excerpt;
+
+        left.append(titleRow, meta, excerpt);
+
+        const actions = document.createElement('div');
+        actions.className = 'row';
+        const canEdit = state.user && (state.user.role === 'admin' || state.user.id === n.user_id);
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'primary';
+        openBtn.textContent = canEdit ? 'Open & edit' : 'View';
+        openBtn.onclick = () => openNoteEditor(n.id, canEdit ? 'edit' : 'preview');
+        actions.appendChild(openBtn);
+
+        if (canEdit) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'danger';
+          delBtn.textContent = 'Delete';
+          delBtn.onclick = async () => {
+            if (!confirm('Delete note "' + n.title + '"?')) return;
+            try {
+              await api('/api/notes/' + n.id, { method: 'DELETE' });
+              showStatus('Deleted note.');
+              if (notesState.activeNote && notesState.activeNote.id === n.id) {
+                document.getElementById('note-editor-card').classList.add('hidden');
+                notesState.activeNote = null;
+              }
+              loadNotes();
+            } catch (err) {
+              showStatus(err.message, true);
+            }
+          };
+          actions.appendChild(delBtn);
+        }
+
+        item.append(left, actions);
+        list.appendChild(item);
+      });
+    }
+
+    async function loadNotes() {
+      try {
+        const data = await api('/api/notes');
+        notesState.items = data.notes || [];
+        renderNotesList();
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+
+    document.getElementById('refresh-notes-btn').addEventListener('click', loadNotes);
+    document.getElementById('note-search').addEventListener('input', renderNotesList);
+
+    // Notes model catalog & filters (dynamic models via /api/notes/models)
+    const noteModelsState = { models: [], sources: [], brands: [] };
+
+    function noteFilterValue(prefix, kind) {
+      const el = document.getElementById(prefix + '-' + kind);
+      return el ? el.value : '';
+    }
+
+    function noteAIOptions(prefix) {
+      const sourceVal = noteFilterValue(prefix, 'source');
+      const brand = noteFilterValue(prefix, 'brand');
+      const rawModel = (document.getElementById(prefix + '-model').value || 'auto').trim();
+      let model = 'auto';
+      let source = sourceVal;
+      if (rawModel !== 'auto' && rawModel.includes('||')) {
+        const parts = rawModel.split('||');
+        source = parts[0];
+        model = parts[1];
+      }
+      return { model, source, brand };
+    }
+
+    function appendNoteAIOptions(fd, prefix) {
+      const opts = noteAIOptions(prefix);
+      fd.append('model', opts.model);
+      if (opts.source) fd.append('source', opts.source);
+      if (opts.brand) fd.append('brand', opts.brand);
+    }
+
+    function renderNoteFilterSelects(prefix) {
+      const sourceSel = document.getElementById(prefix + '-source');
+      const brandSel = document.getElementById(prefix + '-brand');
+      const prevSource = sourceSel.value;
+      const prevBrand = brandSel.value;
+
+      sourceSel.replaceChildren();
+      const allSources = document.createElement('option');
+      allSources.value = '';
+      allSources.textContent = 'All sources';
+      sourceSel.appendChild(allSources);
+      noteModelsState.sources.forEach(s => {
+        const op = document.createElement('option');
+        op.value = s;
+        op.textContent = s;
+        sourceSel.appendChild(op);
+      });
+      sourceSel.value = noteModelsState.sources.includes(prevSource) ? prevSource : '';
+
+      brandSel.replaceChildren();
+      const allBrands = document.createElement('option');
+      allBrands.value = '';
+      allBrands.textContent = 'All brands';
+      brandSel.appendChild(allBrands);
+      noteModelsState.brands.forEach(b => {
+        const op = document.createElement('option');
+        op.value = b;
+        op.textContent = b;
+        brandSel.appendChild(op);
+      });
+      brandSel.value = noteModelsState.brands.includes(prevBrand) ? prevBrand : '';
+
+      renderNoteModelOptions(prefix);
+    }
+
+    function renderNoteModelOptions(prefix) {
+      const sourceVal = noteFilterValue(prefix, 'source');
+      const brandVal = noteFilterValue(prefix, 'brand');
+      const sel = document.getElementById(prefix + '-model');
+      const prev = sel.value || 'auto';
+
+      const filtered = noteModelsState.models.filter(m => {
+        const mSource = m.source || m.provider;
+        return (!sourceVal || mSource === sourceVal) && (!brandVal || m.brand === brandVal);
+      });
+
+      sel.replaceChildren();
+      const autoOpt = document.createElement('option');
+      autoOpt.value = 'auto';
+      autoOpt.textContent = (sourceVal || brandVal)
+        ? `Auto (${filtered.length} matching)`
+        : `Auto (${noteModelsState.models.length} live models)`;
+      sel.appendChild(autoOpt);
+
+      let foundPrev = prev === 'auto';
+      filtered.forEach(m => {
+        const mSource = m.source || m.provider;
+        const val = mSource + '||' + m.id;
+        const op = document.createElement('option');
+        op.value = val;
+        op.textContent = `${m.name} (${mSource})`;
+        if (val === prev) foundPrev = true;
+        sel.appendChild(op);
+      });
+      sel.value = foundPrev ? prev : 'auto';
+    }
+
+    async function loadNoteModels(force = false) {
+      if (!state.user) return;
+      const buttons = [
+        document.getElementById('note-ai-refresh-models-btn'),
+        document.getElementById('note-up-refresh-models-btn'),
+      ];
+      if (force) {
+        buttons.forEach(b => {
+          b.disabled = true;
+          b.textContent = 'Updating...';
+        });
+      }
+      try {
+        const data = await api('/api/notes/models' + (force ? '?refresh=true' : ''));
+        noteModelsState.models = data.models || [];
+        noteModelsState.brands = data.brands || [];
+        noteModelsState.sources = data.sources || data.providers || [];
+        renderNoteFilterSelects('note-ai');
+        renderNoteFilterSelects('note-up');
+        if (force) {
+          showStatus(`Updated note model list (${noteModelsState.models.length} models across ${noteModelsState.sources.length} sources).`);
+        }
+      } catch (err) {
+        if (force) showStatus(err.message, true);
+      } finally {
+        if (force) {
+          buttons.forEach(b => {
+            b.disabled = false;
+            b.textContent = 'Refresh';
+          });
+        }
+      }
+    }
+
+    ['note-ai', 'note-up'].forEach(prefix => {
+      document.getElementById(prefix + '-source').addEventListener('change', () => renderNoteModelOptions(prefix));
+      document.getElementById(prefix + '-brand').addEventListener('change', () => renderNoteModelOptions(prefix));
+      document.getElementById(prefix + '-refresh-models-btn').addEventListener('click', () => loadNoteModels(true));
+    });
+
+    setInterval(() => {
+      if (state.user && state.activeTab === 'notes') {
+        loadNoteModels(false);
+      }
+    }, 5 * 60 * 1000);
+
+    function setNoteComposerMode(mode) {
+      const isUpload = mode === 'upload';
+      const upBtn = document.getElementById('note-mode-upload-btn');
+      const manBtn = document.getElementById('note-mode-manual-btn');
+      upBtn.classList.toggle('active', isUpload);
+      upBtn.setAttribute('aria-selected', String(isUpload));
+      manBtn.classList.toggle('active', !isUpload);
+      manBtn.setAttribute('aria-selected', String(!isUpload));
+      document.getElementById('note-upload-form').classList.toggle('hidden', !isUpload);
+      document.getElementById('note-manual-form').classList.toggle('hidden', isUpload);
+    }
+
+    document.getElementById('note-mode-upload-btn').addEventListener('click', () => setNoteComposerMode('upload'));
+    document.getElementById('note-mode-manual-btn').addEventListener('click', () => setNoteComposerMode('manual'));
+
+    function updateNoteStats() {
+      const txt = document.getElementById('note-edit-content').value;
+      const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+      document.getElementById('note-edit-stats').textContent = `${words} words • ${txt.length} chars`;
+    }
+
+    document.getElementById('note-edit-content').addEventListener('input', updateNoteStats);
+
+    function setNoteEditorMode(mode) {
+      notesState.mode = mode;
+      const isEdit = mode === 'edit';
+      document.getElementById('note-mode-edit').classList.toggle('active', isEdit);
+      document.getElementById('note-mode-preview').classList.toggle('active', !isEdit);
+      document.getElementById('note-edit-form').classList.toggle('hidden', !isEdit);
+      const preview = document.getElementById('note-preview-pane');
+      preview.classList.toggle('hidden', isEdit);
+      if (!isEdit) {
+        const content = document.getElementById('note-edit-content').value;
+        renderMarkdownToDOM(content, preview);
+      }
+    }
+
+    document.getElementById('note-mode-edit').addEventListener('click', () => setNoteEditorMode('edit'));
+    document.getElementById('note-mode-preview').addEventListener('click', () => setNoteEditorMode('preview'));
+    document.getElementById('note-close-btn').addEventListener('click', () => {
+      document.getElementById('note-editor-card').classList.add('hidden');
+      notesState.activeNote = null;
+      notesState.undoSnapshot = null;
+    });
+
+    async function openNoteEditor(id, initialMode = 'edit') {
+      try {
+        const data = await api('/api/notes/' + id);
+        const n = data.note;
+        notesState.activeNote = n;
+        notesState.undoSnapshot = null;
+        document.getElementById('note-ai-undo-btn').classList.add('hidden');
+
+        const canEdit = state.user && (state.user.role === 'admin' || state.user.id === n.user_id);
+        document.getElementById('note-editor-heading').textContent = n.title;
+        document.getElementById('note-editor-meta').textContent =
+          `${sourceLabel(n.source_type)} • by ${n.owner_username}${n.source_filename ? ' • source: ' + n.source_filename : ''}${n.is_public ? ' • public' : ''}`;
+
+        document.getElementById('note-edit-title').value = n.title;
+        document.getElementById('note-edit-content').value = n.content;
+        document.getElementById('note-edit-public').checked = !!n.is_public;
+        document.getElementById('note-ai-prompt').value = '';
+        document.getElementById('note-ai-extra-files').value = '';
+        document.getElementById('note-ai-source-wrap').classList.toggle('hidden', !n.has_source_text);
+        document.getElementById('note-ai-use-source').checked = true;
+        updateNoteStats();
+
+        document.getElementById('note-mode-edit').classList.toggle('hidden', !canEdit);
+        document.getElementById('note-ai-edit-box').classList.toggle('hidden', !canEdit);
+
+        const card = document.getElementById('note-editor-card');
+        card.classList.remove('hidden');
+        setNoteEditorMode(canEdit ? initialMode : 'preview');
+        card.scrollIntoView({ behavior: 'smooth' });
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+
+    document.getElementById('note-edit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!notesState.activeNote) return;
+      clearStatus();
+      const saveBtn = document.getElementById('note-save-btn');
+      saveBtn.disabled = true;
+      try {
+        const data = await api('/api/notes/' + notesState.activeNote.id, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: document.getElementById('note-edit-title').value,
+            content: document.getElementById('note-edit-content').value,
+            is_public: document.getElementById('note-edit-public').checked,
+          }),
+        });
+        notesState.activeNote = data.note;
+        document.getElementById('note-editor-heading').textContent = data.note.title;
+        document.getElementById('note-editor-meta').textContent =
+          `${sourceLabel(data.note.source_type)} • by ${data.note.owner_username}${data.note.source_filename ? ' • source: ' + data.note.source_filename : ''}${data.note.is_public ? ' • public' : ''}`;
+        showStatus('Saved manual note changes.');
+        loadNotes();
+      } catch (err) {
+        showStatus(err.message, true);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('note-ai-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-prompt]');
+      if (!btn) return;
+      document.getElementById('note-ai-prompt').value = btn.dataset.prompt;
+      document.getElementById('note-ai-prompt').focus();
+    });
+
+    document.getElementById('note-ai-btn').addEventListener('click', async () => {
+      if (!notesState.activeNote) return;
+      clearStatus();
+      const prompt = document.getElementById('note-ai-prompt').value.trim();
+      if (prompt.length < 2) {
+        showStatus('Please enter a prompt telling the AI how to edit this note.', true);
+        return;
+      }
+
+      const btn = document.getElementById('note-ai-btn');
+      const statusBox = document.getElementById('note-ai-status');
+      const extraFiles = document.getElementById('note-ai-extra-files').files;
+      const currentTitle = document.getElementById('note-edit-title').value;
+      const currentContent = document.getElementById('note-edit-content').value;
+      const useSource = document.getElementById('note-ai-use-source').checked;
+
+      btn.disabled = true;
+      btn.textContent = 'AI editing...';
+      statusBox.classList.remove('hidden');
+
+      try {
+        let data;
+        if (extraFiles && extraFiles.length > 0) {
+          const fd = new FormData();
+          fd.append('prompt', prompt);
+          fd.append('title', currentTitle);
+          fd.append('content', currentContent);
+          fd.append('use_source_context', useSource ? 'true' : 'false');
+          Array.from(extraFiles).slice(0, 5).forEach(f => fd.append('files', f));
+          appendNoteAIOptions(fd, 'note-ai');
+          data = await api('/api/notes/' + notesState.activeNote.id + '/ai-edit', { method: 'POST', body: fd });
+        } else {
+          data = await api('/api/notes/' + notesState.activeNote.id + '/ai-edit', {
+            method: 'POST',
+            body: JSON.stringify({
+              prompt,
+              title: currentTitle,
+              content: currentContent,
+              use_source_context: useSource,
+              save: true,
+              ...noteAIOptions('note-ai'),
+            }),
+          });
+        }
+
+        notesState.undoSnapshot = {
+          title: data.previous_title || currentTitle,
+          content: data.previous_content || currentContent,
+        };
+        document.getElementById('note-ai-undo-btn').classList.remove('hidden');
+
+        notesState.activeNote = data.note;
+        document.getElementById('note-edit-title').value = data.note.title;
+        document.getElementById('note-edit-content').value = data.note.content;
+        document.getElementById('note-editor-heading').textContent = data.note.title;
+        document.getElementById('note-editor-meta').textContent =
+          `${sourceLabel(data.note.source_type)} • by ${data.note.owner_username}${data.note.source_filename ? ' • source: ' + data.note.source_filename : ''}${data.note.is_public ? ' • public' : ''}`;
+        document.getElementById('note-ai-source-wrap').classList.toggle('hidden', !data.note.has_source_text);
+        document.getElementById('note-ai-extra-files').value = '';
+        updateNoteStats();
+        if (notesState.mode === 'preview') {
+          renderMarkdownToDOM(data.note.content, document.getElementById('note-preview-pane'));
+        }
+        showStatus('AI updated your note' + (data.generated_by ? ' (' + data.generated_by + ')' : '') + '.');
+        loadNotes();
+      } catch (err) {
+        showStatus(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ask AI to edit note';
+        statusBox.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('note-ai-undo-btn').addEventListener('click', async () => {
+      if (!notesState.activeNote || !notesState.undoSnapshot) return;
+      clearStatus();
+      try {
+        const snap = notesState.undoSnapshot;
+        const data = await api('/api/notes/' + notesState.activeNote.id, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: snap.title,
+            content: snap.content,
+            is_public: document.getElementById('note-edit-public').checked,
+          }),
+        });
+        notesState.activeNote = data.note;
+        notesState.undoSnapshot = null;
+        document.getElementById('note-ai-undo-btn').classList.add('hidden');
+        document.getElementById('note-edit-title').value = data.note.title;
+        document.getElementById('note-edit-content').value = data.note.content;
+        document.getElementById('note-editor-heading').textContent = data.note.title;
+        updateNoteStats();
+        if (notesState.mode === 'preview') {
+          renderMarkdownToDOM(data.note.content, document.getElementById('note-preview-pane'));
+        }
+        showStatus('Restored note to version before last AI edit.');
+        loadNotes();
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    });
+
+    // Safe DOM-based Markdown renderer (no innerHTML on untrusted content)
+    function appendInlineMarkdown(parent, text) {
+      const tokenRe = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+      let last = 0;
+      let match;
+      while ((match = tokenRe.exec(text)) !== null) {
+        if (match.index > last) {
+          parent.appendChild(document.createTextNode(text.slice(last, match.index)));
+        }
+        const tok = match[0];
+        if (tok.startsWith('`') && tok.endsWith('`')) {
+          const code = document.createElement('code');
+          code.textContent = tok.slice(1, -1);
+          parent.appendChild(code);
+        } else if (tok.startsWith('**') && tok.endsWith('**')) {
+          const strong = document.createElement('strong');
+          strong.textContent = tok.slice(2, -2);
+          parent.appendChild(strong);
+        } else if (tok.startsWith('*') && tok.endsWith('*')) {
+          const em = document.createElement('em');
+          em.textContent = tok.slice(1, -1);
+          parent.appendChild(em);
+        }
+        last = tokenRe.lastIndex;
+      }
+      if (last < text.length) {
+        parent.appendChild(document.createTextNode(text.slice(last)));
+      }
+    }
+
+    function renderMarkdownToDOM(md, container) {
+      container.replaceChildren();
+      const lines = String(md || '').replace(/\r\n/g, '\n').split('\n');
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (line.trim().startsWith('```')) {
+          const codeLines = [];
+          i++;
+          while (i < lines.length && !lines[i].trim().startsWith('```')) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          i++;
+          const pre = document.createElement('pre');
+          const code = document.createElement('code');
+          code.textContent = codeLines.join('\n');
+          pre.appendChild(code);
+          container.appendChild(pre);
+          continue;
+        }
+        if (!line.trim()) {
+          i++;
+          continue;
+        }
+        const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+        if (hMatch) {
+          const h = document.createElement('h' + hMatch[1].length);
+          appendInlineMarkdown(h, hMatch[2]);
+          container.appendChild(h);
+          i++;
+          continue;
+        }
+        if (/^---+$/.test(line.trim())) {
+          const hr = document.createElement('hr');
+          hr.style.border = 'none';
+          hr.style.borderTop = '1px solid var(--border)';
+          container.appendChild(hr);
+          i++;
+          continue;
+        }
+        if (line.trim().startsWith('> ')) {
+          const bq = document.createElement('blockquote');
+          appendInlineMarkdown(bq, line.trim().slice(2));
+          container.appendChild(bq);
+          i++;
+          continue;
+        }
+        if (/^[-*]\s+/.test(line.trim())) {
+          const ul = document.createElement('ul');
+          while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+            const li = document.createElement('li');
+            appendInlineMarkdown(li, lines[i].trim().replace(/^[-*]\s+/, ''));
+            ul.appendChild(li);
+            i++;
+          }
+          container.appendChild(ul);
+          continue;
+        }
+        if (/^\d+\.\s+/.test(line.trim())) {
+          const ol = document.createElement('ol');
+          while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+            const li = document.createElement('li');
+            appendInlineMarkdown(li, lines[i].trim().replace(/^\d+\.\s+/, ''));
+            ol.appendChild(li);
+            i++;
+          }
+          container.appendChild(ol);
+          continue;
+        }
+        const p = document.createElement('p');
+        appendInlineMarkdown(p, line);
+        container.appendChild(p);
+        i++;
+      }
+    }
+
+    // WIP probes
     document.getElementById('probe-fc-btn').addEventListener('click', async () => {
       const res = await fetch('/api/flashcards', { credentials: 'same-origin' });
       const out = document.getElementById('fc-wip-out');

@@ -92,12 +92,16 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Member 2 (WIP): Notes relational table
+-- Member 2: Notes relational table
 CREATE TABLE IF NOT EXISTS notes (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id INTEGER NOT NULL,
 	title TEXT NOT NULL,
 	content TEXT NOT NULL,
+	source_filename TEXT NOT NULL DEFAULT '',
+	source_type TEXT NOT NULL DEFAULT 'manual' CHECK (source_type IN ('manual', 'file_ai', 'ai_edited')),
+	extracted_text TEXT NOT NULL DEFAULT '',
+	is_public INTEGER NOT NULL DEFAULT 0 CHECK (is_public IN (0, 1)),
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -122,8 +126,53 @@ CREATE TABLE IF NOT EXISTS flashcards (
 	FOREIGN KEY (deck_id) REFERENCES flashcard_decks(id) ON DELETE CASCADE
 );
 `
-	_, err := conn.Exec(schema)
-	return err
+	if _, err := conn.Exec(schema); err != nil {
+		return err
+	}
+
+	// Safe incremental migrations for pre-existing databases.
+	noteColumns := []struct {
+		name string
+		ddl  string
+	}{
+		{"source_filename", `ALTER TABLE notes ADD COLUMN source_filename TEXT NOT NULL DEFAULT ''`},
+		{"source_type", `ALTER TABLE notes ADD COLUMN source_type TEXT NOT NULL DEFAULT 'manual'`},
+		{"extracted_text", `ALTER TABLE notes ADD COLUMN extracted_text TEXT NOT NULL DEFAULT ''`},
+		{"is_public", `ALTER TABLE notes ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0`},
+	}
+	for _, col := range noteColumns {
+		exists, err := columnExists(conn, "notes", col.name)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			if _, err := conn.Exec(col.ddl); err != nil {
+				return fmt.Errorf("add notes.%s: %w", col.name, err)
+			}
+		}
+	}
+	return nil
+}
+
+func columnExists(conn *sql.DB, table, col string) (bool, error) {
+	rows, err := conn.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return false, err
+		}
+		if name == col {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 func seedDefaults(conn *sql.DB) error {

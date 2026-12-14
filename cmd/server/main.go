@@ -4,11 +4,14 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
+	"studyhub/internal/ai"
 	"studyhub/internal/auth"
 	"studyhub/internal/config"
 	"studyhub/internal/db"
+	"studyhub/internal/notes"
 	"studyhub/internal/quiz"
 	"studyhub/internal/security"
 	"studyhub/internal/wip"
@@ -28,11 +31,20 @@ func main() {
 		DB:           conn,
 		CookieSecure: cfg.CookieSecure,
 	}
+
+	aiClient := ai.NewClient(cfg.GLMAPIURL, cfg.GLMAPIKey, cfg.GLMModel, cfg.GLMProvider)
+	aiClient.SetOpenCodeProxy(cfg.OpenCodeProxyURL, cfg.OpenCodeProxyKey)
+
 	glmClient := quiz.NewGLMClient(cfg.GLMAPIURL, cfg.GLMAPIKey, cfg.GLMModel, cfg.GLMProvider)
-	glmClient.SetOpenCodeProxy(cfg.OpenCodeProxyURL, cfg.OpenCodeProxyKey)
+	glmClient.Registry = aiClient.Registry
+
 	quizHandler := &quiz.Handler{
 		DB:  conn,
 		GLM: glmClient,
+	}
+	notesHandler := &notes.Handler{
+		DB: conn,
+		AI: aiClient,
 	}
 
 	authLimiter := security.NewRateLimiter(20, time.Minute)
@@ -65,9 +77,15 @@ func main() {
 	mux.HandleFunc("POST /api/quizzes/{id}/attempt", apiLimiter.Middleware(authSvc.RequireAuth(quizHandler.SubmitAttempt)))
 	mux.HandleFunc("GET /api/quizzes/{id}/attempts", apiLimiter.Middleware(authSvc.RequireAuth(quizHandler.ListAttempts)))
 
-	// Member 2: Notes (WIP)
-	mux.HandleFunc("/api/notes", authSvc.RequireAuth(wip.NotesWIP))
-	mux.HandleFunc("/api/notes/{id}", authSvc.RequireAuth(wip.NotesWIP))
+	// Member 2: Notes CRUD + File Upload to AI Notes + AI Prompt Editor + Dynamic Models
+	mux.HandleFunc("GET /api/notes", apiLimiter.Middleware(authSvc.RequireAuth(notesHandler.ListNotes)))
+	mux.HandleFunc("POST /api/notes", apiLimiter.Middleware(authSvc.RequireAuth(notesHandler.CreateNote)))
+	mux.HandleFunc("GET /api/notes/models", apiLimiter.Middleware(authSvc.RequireAuth(notesHandler.ListModels)))
+	mux.HandleFunc("POST /api/notes/upload", genLimiter.Middleware(authSvc.RequireAuth(notesHandler.UploadNotes)))
+	mux.HandleFunc("GET /api/notes/{id}", apiLimiter.Middleware(authSvc.RequireAuth(notesHandler.GetNote)))
+	mux.HandleFunc("PUT /api/notes/{id}", apiLimiter.Middleware(authSvc.RequireAuth(notesHandler.UpdateNote)))
+	mux.HandleFunc("POST /api/notes/{id}/ai-edit", genLimiter.Middleware(authSvc.RequireAuth(notesHandler.AIEditNote)))
+	mux.HandleFunc("DELETE /api/notes/{id}", apiLimiter.Middleware(authSvc.RequireAuth(notesHandler.DeleteNote)))
 
 	// Member 3: Flashcards (WIP)
 	mux.HandleFunc("/api/flashcards", authSvc.RequireAuth(wip.FlashcardsWIP))
@@ -81,14 +99,19 @@ func main() {
 	fileServer := http.FileServer(http.FS(staticFS))
 	mux.Handle("/", fileServer)
 
-	handler := security.SecurityHeaders(security.MaxBody(1<<20, mux))
+	handler := security.SecurityHeaders(security.MaxBodyFunc(func(r *http.Request) int64 {
+		if r.URL.Path == "/api/notes/upload" || (strings.HasPrefix(r.URL.Path, "/api/notes/") && strings.HasSuffix(r.URL.Path, "/ai-edit") && strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data")) {
+			return notes.MaxUploadBodyBytes
+		}
+		return 1 << 20
+	}, mux))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      90 * time.Second,
+		WriteTimeout:      150 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

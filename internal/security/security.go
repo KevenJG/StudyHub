@@ -53,9 +53,24 @@ func SecurityHeaders(next http.Handler) http.Handler {
 
 // MaxBody limits request body size to protect against large-payload DoS.
 func MaxBody(limitBytes int64, next http.Handler) http.Handler {
+	return MaxBodyFunc(func(*http.Request) int64 { return limitBytes }, next)
+}
+
+// MaxBodyFunc applies a dynamic per-request body size limit.
+func MaxBodyFunc(limitFn func(*http.Request) int64, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Body != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, limitBytes)
+			limit := limitFn(r)
+			if limit > 0 {
+				// Reject declared-oversized bodies before reading them so the
+				// client gets a real JSON response instead of a dropped
+				// connection ("Failed to fetch" in browsers).
+				if r.ContentLength > limit {
+					WriteJSONError(w, http.StatusRequestEntityTooLarge, "request body too large")
+					return
+				}
+				r.Body = http.MaxBytesReader(w, r.Body, limit)
+			}
 		}
 		next.ServeHTTP(w, r)
 	})
