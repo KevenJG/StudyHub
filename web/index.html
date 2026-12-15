@@ -892,6 +892,7 @@
         loadQuizzes();
         loadModels(false);
       }
+      if (name === 'flashcards') fcLoadDecks();
       if (name === 'admin') loadAdminUsers();
     }
 
@@ -1491,9 +1492,9 @@ async function fcGenerate() {
     const difficulty = document.getElementById('fc-difficulty').value;
 
     if (!topic && !material) {
-  fcStatus('Please enter a topic or paste study material.', true);
-  return;
-}
+        fcStatus('Please enter a topic or paste study material.', true);
+        return;
+    }
 
     if (!Number.isInteger(count) || count < 5 || count > 30) {
         fcStatus('Choose between 5 and 30 cards.', true);
@@ -1592,6 +1593,37 @@ function fcPrevious() {
     fcRenderCard();
 }
 
+async function fcEditDeck() {
+    if (!fcCurrentDeck) return;
+
+    const title = prompt('Deck title:', fcCurrentDeck.title || '');
+    if (title === null) return;
+    if (!title.trim()) {
+        fcStatus('Deck title cannot be empty.', true);
+        return;
+    }
+
+    const description = prompt('Deck description:', fcCurrentDeck.description || '');
+    if (description === null) return;
+
+    try {
+        await api('/api/flashcards/' + encodeURIComponent(fcCurrentDeck.id), {
+            method: 'PUT',
+            body: JSON.stringify({
+                title: title.trim(),
+                description: description.trim(),
+                cards: fcCurrentDeck.cards || []
+            })
+        });
+
+        fcStatus('Deck details updated.');
+        await fcLoadDecks();
+        await fcOpenDeck(fcCurrentDeck.id);
+    } catch (error) {
+        fcStatus(error.message, true);
+    }
+}
+
 async function fcDeleteDeck() {
     if (!fcCurrentDeck) return;
     if (!confirm('Are you sure you want to delete this deck?')) return;
@@ -1618,6 +1650,7 @@ document.getElementById('fc-prev').addEventListener('click', fcPrevious);
 document.getElementById('fc-close').addEventListener('click', () => {
     document.getElementById('fc-study').classList.add('hidden');
 });
+document.getElementById('fc-edit').addEventListener('click', fcEditDeck);
 document.getElementById('fc-delete').addEventListener('click', fcDeleteDeck);
 
   </script>
