@@ -1490,10 +1490,10 @@ async function fcGenerate() {
     const count = Number(document.getElementById('fc-count').value);
     const difficulty = document.getElementById('fc-difficulty').value;
 
-    if (!topic) {
-        fcStatus('Please enter a topic.', true);
-        return;
-    }
+    if (!topic && !material) {
+  fcStatus('Please enter a topic or paste study material.', true);
+  return;
+}
 
     if (!Number.isInteger(count) || count < 5 || count > 30) {
         fcStatus('Choose between 5 and 30 cards.', true);
@@ -1542,7 +1542,7 @@ async function fcOpenDeck(id) {
 }
 
 function fcRenderCard() {
-    const cards = fcCurrentDeck?.flashcards || [];
+    const cards = fcCurrentDeck?.cards || [];
     const front = document.getElementById('fc-card-front');
     const back = document.getElementById('fc-card-back');
 
@@ -1567,7 +1567,7 @@ function fcRenderCard() {
 
 function fcFlipCard() {
     const back = document.getElementById('fc-card-back');
-    if (!fcCurrentDeck?.flashcards?.length) return;
+    if (!fcCurrentDeck?.cards?.length) return;
 
     fcRevealed = !fcRevealed;
     back.classList.toggle('hidden', !fcRevealed);
@@ -1577,7 +1577,7 @@ function fcFlipCard() {
 }
 
 function fcNext() {
-    const cards = fcCurrentDeck?.flashcards || [];
+    const cards = fcCurrentDeck?.cards || [];
     if (!cards.length) return;
 
     fcCurrentIndex = (fcCurrentIndex + 1) % cards.length;
@@ -1585,7 +1585,7 @@ function fcNext() {
 }
 
 function fcPrevious() {
-    const cards = fcCurrentDeck?.flashcards || [];
+    const cards = fcCurrentDeck?.cards || [];
     if (!cards.length) return;
 
     fcCurrentIndex = (fcCurrentIndex - 1 + cards.length) % cards.length;
