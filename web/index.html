@@ -1384,12 +1384,6 @@
       out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
       out.classList.remove('hidden');
     });
-    document.getElementById('probe-fc-btn').addEventListener('click', async () => {
-      const res = await fetch('/api/flashcards', { credentials: 'same-origin' });
-      const out = document.getElementById('fc-wip-out');
-      out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
-      out.classList.remove('hidden');
-    });
 
     // Admin Users
     async function loadAdminUsers() {
