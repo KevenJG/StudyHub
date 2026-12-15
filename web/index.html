@@ -575,7 +575,7 @@
         <nav id="nav-tabs" class="segmented hidden" aria-label="Workspace">
           <button type="button" data-tab="quizzes" class="active">Quizzes</button>
           <button type="button" data-tab="notes">Notes</button>
-          <button type="button" data-tab="flashcards">Flashcards<span class="wip-tag">(WIP)</span></button>
+          <button type="button" data-tab="flashcards">Flashcards</button>
           <button type="button" data-tab="admin" id="admin-tab-btn" class="hidden">Admin</button>
         </nav>
       </div>
@@ -958,17 +958,88 @@
       </div>
     </section>
 
-    <!-- Flashcards Tab (WIP) -->
+    <!-- Flashcards Tab -->
     <section id="tab-flashcards" class="hidden">
       <div class="panel stack">
-        <h1 style="margin:0;">Flashcards (WIP)</h1>
-        <p class="muted" style="margin:0; max-width:60ch;">
-          The <code>flashcard_decks</code> and <code>flashcards</code> tables are migrated. Requests to <code>/api/flashcards</code> return <code>501 Not Implemented</code> while Member 3 builds this feature.
-        </p>
-        <div>
-          <button type="button" id="probe-fc-btn" class="btn">Check /api/flashcards</button>
+        <div class="row-between">
+          <div>
+            <h1 style="margin:0;">AI Flashcard Generator</h1>
+            <p class="muted" style="margin:4px 0 0;">Create, save, and study your flashcards.</p>
+          </div>
+          <button type="button" class="btn" id="fc-refresh">Refresh decks</button>
         </div>
-        <pre id="fc-wip-out" class="hidden"></pre>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="fc-topic">Topic</label>
+            <input id="fc-topic" placeholder="e.g. Machine Learning" />
+          </div>
+          <div class="field">
+            <label for="fc-count">Number of cards (5 to 30)</label>
+            <input id="fc-count" type="number" min="5" max="30" value="10" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fc-material">Study material (optional)</label>
+          <textarea id="fc-material" rows="5" placeholder="Paste your notes or study material here..."></textarea>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="fc-difficulty">Difficulty</label>
+            <select id="fc-difficulty">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fc-source">Source</label>
+            <select id="fc-source">
+              <option value="">All sources (Auto)</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="fc-generate">Generate AI Flashcards</button>
+
+        <div id="fc-status" class="status hidden" role="status"></div>
+
+        <hr />
+
+        <h2 style="margin:0;">My Flashcard Decks</h2>
+        <div id="fc-decks" class="stack">
+          <p class="muted">Loading decks...</p>
+        </div>
+
+        <div id="fc-study" class="stack hidden">
+          <hr />
+          <div class="row-between">
+            <h2 id="fc-deck-title" style="margin:0;">Flashcard Deck</h2>
+            <button type="button" class="btn" id="fc-close">Close</button>
+          </div>
+
+          <p class="muted" id="fc-progress" style="margin:0;"></p>
+
+          <div class="panel stack" id="fc-card" style="min-height:180px; cursor:pointer; text-align:center;" role="button" tabindex="0">
+            <p class="muted" id="fc-card-label" style="margin:0;">QUESTION</p>
+            <h2 id="fc-card-front" style="margin:0;">Your question appears here</h2>
+            <p id="fc-card-back" class="hidden" style="margin:0;"></p>
+            <p class="muted" style="margin:0;">Click or press Space/Enter to flip</p>
+          </div>
+
+          <div class="row-between">
+            <div class="row">
+              <button type="button" class="btn" id="fc-prev">Previous</button>
+              <button type="button" class="btn btn-primary" id="fc-next">Next</button>
+            </div>
+            <div class="row">
+              <button type="button" class="btn" id="fc-edit">Edit deck</button>
+              <button type="button" class="btn btn-danger" id="fc-delete">Delete deck</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1126,6 +1197,10 @@
       if (name === 'notes') {
         loadNotes();
         loadNoteModels(false);
+      }
+      if (name === 'flashcards') {
+        fcLoadDecks();
+        fcLoadSources();
       }
       if (name === 'admin') loadAdminUsers();
     }
@@ -2326,13 +2401,240 @@
       }
     }
 
-    // WIP probes
-    document.getElementById('probe-fc-btn').addEventListener('click', async () => {
-      const res = await fetch('/api/flashcards', { credentials: 'same-origin' });
-      const out = document.getElementById('fc-wip-out');
-      out.textContent = 'HTTP ' + res.status + '\n' + JSON.stringify(await res.json(), null, 2);
-      out.classList.remove('hidden');
+    // Flashcards
+    let fcDecks = [];
+    let fcCurrentDeck = null;
+    let fcCurrentIndex = 0;
+    let fcRevealed = false;
+
+    function fcStatus(message, isErr = false) {
+      const el = document.getElementById('fc-status');
+      el.textContent = message;
+      el.className = 'status ' + (isErr ? 'err' : 'ok');
+    }
+
+    async function fcLoadSources() {
+      const sel = document.getElementById('fc-source');
+      if (!sel) return;
+      const prev = sel.value;
+      try {
+        if (!state.sources.length) {
+          await loadModels(false);
+        }
+        sel.replaceChildren();
+        const allOpt = document.createElement('option');
+        allOpt.value = '';
+        allOpt.textContent = 'All sources (Auto)';
+        sel.appendChild(allOpt);
+        (state.sources || []).forEach(s => {
+          const op = document.createElement('option');
+          op.value = s;
+          op.textContent = s;
+          sel.appendChild(op);
+        });
+        sel.value = (state.sources || []).includes(prev) ? prev : '';
+      } catch {
+        // Keep default Auto option
+      }
+    }
+
+    async function fcLoadDecks() {
+      const container = document.getElementById('fc-decks');
+      container.textContent = 'Loading decks...';
+      try {
+        const data = await api('/api/flashcards');
+        fcDecks = data.decks || [];
+        container.replaceChildren();
+
+        if (!fcDecks.length) {
+          const empty = document.createElement('p');
+          empty.className = 'muted';
+          empty.style.margin = '0';
+          empty.textContent = 'No decks yet. Generate your first flashcards above.';
+          container.appendChild(empty);
+          return;
+        }
+
+        fcDecks.forEach(deck => {
+          const card = document.createElement('div');
+          card.className = 'panel row-between';
+
+          const info = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = deck.title;
+          const description = document.createElement('p');
+          description.className = 'muted';
+          description.style.margin = '4px 0 0';
+          const countLabel = (deck.card_count || 0) + ' cards';
+          description.textContent = deck.description ? `${deck.description} · ${countLabel}` : countLabel;
+          info.append(title, description);
+
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'btn btn-primary';
+          open.textContent = 'Study';
+          open.onclick = () => fcOpenDeck(deck.id);
+
+          card.append(info, open);
+          container.appendChild(card);
+        });
+      } catch (error) {
+        container.textContent = error.message;
+      }
+    }
+
+    async function fcGenerate() {
+      const topic = document.getElementById('fc-topic').value.trim();
+      const material = document.getElementById('fc-material').value.trim();
+      const count = Number(document.getElementById('fc-count').value);
+      const difficulty = document.getElementById('fc-difficulty').value;
+      const source = document.getElementById('fc-source').value;
+
+      if (!topic && !material) {
+        fcStatus('Please enter a topic or paste study material.', true);
+        return;
+      }
+      if (!Number.isInteger(count) || count < 5 || count > 30) {
+        fcStatus('Choose between 5 and 30 cards.', true);
+        return;
+      }
+
+      const button = document.getElementById('fc-generate');
+      button.disabled = true;
+      button.textContent = 'Generating...';
+
+      try {
+        const res = await api('/api/flashcards/generate', {
+          method: 'POST',
+          body: JSON.stringify({ topic, material, count, difficulty, source, model: 'auto' }),
+        });
+        fcStatus('Flashcards generated and saved' + (res.generated_by ? ' (' + res.generated_by + ')' : '') + '.');
+        await fcLoadDecks();
+        if (res.id) await fcOpenDeck(res.id);
+      } catch (error) {
+        fcStatus(error.message, true);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Generate AI Flashcards';
+      }
+    }
+
+    async function fcOpenDeck(id) {
+      try {
+        const data = await api('/api/flashcards/' + encodeURIComponent(id));
+        fcCurrentDeck = data.deck;
+        fcCurrentIndex = 0;
+
+        document.getElementById('fc-study').classList.remove('hidden');
+        document.getElementById('fc-deck-title').textContent = fcCurrentDeck.title;
+        fcRenderCard();
+      } catch (error) {
+        fcStatus(error.message, true);
+      }
+    }
+
+    function fcRenderCard() {
+      const cards = fcCurrentDeck?.cards || [];
+      const front = document.getElementById('fc-card-front');
+      const back = document.getElementById('fc-card-back');
+
+      if (!cards.length) {
+        front.textContent = 'This deck has no cards.';
+        back.classList.add('hidden');
+        document.getElementById('fc-progress').textContent = '0 cards';
+        return;
+      }
+
+      const current = cards[fcCurrentIndex];
+      fcRevealed = false;
+      front.textContent = current.front;
+      back.textContent = current.back;
+      back.classList.add('hidden');
+      document.getElementById('fc-progress').textContent = `Card ${fcCurrentIndex + 1} of ${cards.length}`;
+      document.getElementById('fc-card-label').textContent = 'QUESTION';
+    }
+
+    function fcFlipCard() {
+      const back = document.getElementById('fc-card-back');
+      if (!fcCurrentDeck?.cards?.length) return;
+      fcRevealed = !fcRevealed;
+      back.classList.toggle('hidden', !fcRevealed);
+      document.getElementById('fc-card-label').textContent = fcRevealed ? 'ANSWER' : 'QUESTION';
+    }
+
+    function fcNext() {
+      const cards = fcCurrentDeck?.cards || [];
+      if (!cards.length) return;
+      fcCurrentIndex = (fcCurrentIndex + 1) % cards.length;
+      fcRenderCard();
+    }
+
+    function fcPrevious() {
+      const cards = fcCurrentDeck?.cards || [];
+      if (!cards.length) return;
+      fcCurrentIndex = (fcCurrentIndex - 1 + cards.length) % cards.length;
+      fcRenderCard();
+    }
+
+    async function fcEditDeck() {
+      if (!fcCurrentDeck) return;
+      const title = prompt('Deck title:', fcCurrentDeck.title || '');
+      if (title === null) return;
+      if (!title.trim()) {
+        fcStatus('Deck title cannot be empty.', true);
+        return;
+      }
+      const description = prompt('Deck description:', fcCurrentDeck.description || '');
+      if (description === null) return;
+
+      try {
+        await api('/api/flashcards/' + encodeURIComponent(fcCurrentDeck.id), {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: title.trim(),
+            description: description.trim(),
+            cards: fcCurrentDeck.cards || [],
+          }),
+        });
+        fcStatus('Deck details updated.');
+        await fcLoadDecks();
+        await fcOpenDeck(fcCurrentDeck.id);
+      } catch (error) {
+        fcStatus(error.message, true);
+      }
+    }
+
+    async function fcDeleteDeck() {
+      if (!fcCurrentDeck) return;
+      if (!confirm('Are you sure you want to delete this deck?')) return;
+      try {
+        await api('/api/flashcards/' + encodeURIComponent(fcCurrentDeck.id), { method: 'DELETE' });
+        fcCurrentDeck = null;
+        document.getElementById('fc-study').classList.add('hidden');
+        fcStatus('Deck deleted.');
+        await fcLoadDecks();
+      } catch (error) {
+        fcStatus(error.message, true);
+      }
+    }
+
+    document.getElementById('fc-generate').addEventListener('click', fcGenerate);
+    document.getElementById('fc-refresh').addEventListener('click', fcLoadDecks);
+    const fcCardEl = document.getElementById('fc-card');
+    fcCardEl.addEventListener('click', fcFlipCard);
+    fcCardEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fcFlipCard();
+      }
     });
+    document.getElementById('fc-next').addEventListener('click', fcNext);
+    document.getElementById('fc-prev').addEventListener('click', fcPrevious);
+    document.getElementById('fc-close').addEventListener('click', () => {
+      document.getElementById('fc-study').classList.add('hidden');
+    });
+    document.getElementById('fc-edit').addEventListener('click', fcEditDeck);
+    document.getElementById('fc-delete').addEventListener('click', fcDeleteDeck);
 
     // Admin Users
     async function loadAdminUsers() {
