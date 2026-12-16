@@ -52,9 +52,8 @@
             <!-- Right: Quizzes Table + Active Runner (matches school-app api.html col-md-8 blue card) -->
             <div class="col-md-8">
                 <div class="card shadow-sm mb-4">
-                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <div class="card-header bg-primary text-white">
                         <h5 class="mb-0">Quizzes</h5>
-                        <button type="button" class="btn btn-light btn-sm" onclick="loadQuizzes()">Refresh</button>
                     </div>
                     <div class="card-body">
                         <div class="table-responsive">
@@ -90,27 +89,9 @@
 
     {{template "model_picker_script"}}
     <script>
-        const csrf = document.querySelector('meta[name="csrf-token"]').content;
         const meID = {{.User.UserID}};
         const isAdmin = {{.User.IsAdmin}};
         let activeQuiz = null;
-
-        async function api(method, url, body) {
-            const res = await fetch(url, {
-                method,
-                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-                body: body ? JSON.stringify(body) : undefined,
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-            return data;
-        }
-
-        function show(text, ok) {
-            const box = document.getElementById("message");
-            box.textContent = text;
-            box.className = "alert " + (ok ? "alert-success" : "alert-danger");
-        }
 
         async function loadQuizzes() {
             const data = await api("GET", "/api/quizzes");
@@ -151,7 +132,6 @@
                         try {
                             await api("PUT", "/api/quizzes/" + q.id, {
                                 title: title.trim(),
-                                topic: q.topic || title.trim(),
                                 difficulty: diff.trim().toLowerCase(),
                             });
                             show("Quiz updated.", true);

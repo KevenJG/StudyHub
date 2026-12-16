@@ -50,7 +50,6 @@ func main() {
 
 	// Quizzes JSON API
 	mux.HandleFunc("GET /api/quizzes", apiRequireLogin(apiListQuizzes))
-	mux.HandleFunc("POST /api/quizzes", apiRequireLogin(apiCreateQuiz))
 	mux.HandleFunc("POST /api/quizzes/generate", apiRequireLogin(apiGenerateQuiz))
 	mux.HandleFunc("GET /api/quizzes/{id}", apiRequireLogin(apiGetQuiz))
 	mux.HandleFunc("PUT /api/quizzes/{id}", apiRequireLogin(apiUpdateQuiz))

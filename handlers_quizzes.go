@@ -15,9 +15,7 @@ type Quiz struct {
 	UserID        int64          `json:"user_id"`
 	OwnerUsername string         `json:"owner_username"`
 	Title         string         `json:"title"`
-	Topic         string         `json:"topic"`
 	Difficulty    string         `json:"difficulty"`
-	Source        string         `json:"source"`
 	QuestionCount int            `json:"question_count"`
 	Questions     []QuizQuestion `json:"questions,omitempty"`
 }
@@ -39,7 +37,7 @@ func quizzesPageHandler(w http.ResponseWriter, r *http.Request, s Session) {
 
 func apiListQuizzes(w http.ResponseWriter, r *http.Request, s Session) {
 	rows, err := db.Query(`
-		SELECT q.id, q.user_id, u.username, q.title, q.topic, q.difficulty, q.source, COUNT(qq.id)
+		SELECT q.id, q.user_id, u.username, q.title, q.difficulty, COUNT(qq.id)
 		FROM quizzes q
 		JOIN users u ON u.id = q.user_id
 		LEFT JOIN quiz_questions qq ON qq.quiz_id = q.id
@@ -55,43 +53,13 @@ func apiListQuizzes(w http.ResponseWriter, r *http.Request, s Session) {
 	list := []Quiz{}
 	for rows.Next() {
 		var q Quiz
-		if err := rows.Scan(&q.ID, &q.UserID, &q.OwnerUsername, &q.Title, &q.Topic, &q.Difficulty, &q.Source, &q.QuestionCount); err != nil {
+		if err := rows.Scan(&q.ID, &q.UserID, &q.OwnerUsername, &q.Title, &q.Difficulty, &q.QuestionCount); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "failed to read quizzes")
 			return
 		}
 		list = append(list, q)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"quizzes": list})
-}
-
-func apiCreateQuiz(w http.ResponseWriter, r *http.Request, s Session) {
-	var req struct {
-		Title      string         `json:"title"`
-		Topic      string         `json:"topic"`
-		Difficulty string         `json:"difficulty"`
-		IsPublic   bool           `json:"is_public"`
-		Questions  []QuizQuestion `json:"questions"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSONError(w, http.StatusBadRequest, "invalid JSON")
-		return
-	}
-	req.Title = strings.TrimSpace(req.Title)
-	req.Topic = strings.TrimSpace(req.Topic)
-	if len(req.Title) < 2 || len(req.Topic) < 2 || len(req.Questions) == 0 {
-		writeJSONError(w, http.StatusBadRequest, "title, topic, and at least 1 question are required")
-		return
-	}
-	if req.Difficulty != "easy" && req.Difficulty != "hard" {
-		req.Difficulty = "medium"
-	}
-
-	id, err := saveQuiz(s.UserID, req.Title, req.Topic, req.Difficulty, "manual", req.IsPublic, req.Questions)
-	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "title": req.Title})
 }
 
 func apiGetQuiz(w http.ResponseWriter, r *http.Request, s Session) {
@@ -126,13 +94,8 @@ func apiUpdateQuiz(w http.ResponseWriter, r *http.Request, s Session) {
 		return
 	}
 	var ownerID int64
-	err = db.QueryRow(`SELECT user_id FROM quizzes WHERE id = ?`, id).Scan(&ownerID)
-	if errors.Is(err, sql.ErrNoRows) {
+	if err := db.QueryRow(`SELECT user_id FROM quizzes WHERE id = ?`, id).Scan(&ownerID); err != nil {
 		writeJSONError(w, http.StatusNotFound, "quiz not found")
-		return
-	}
-	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "database error")
 		return
 	}
 	if !s.IsAdmin() && ownerID != s.UserID {
@@ -141,68 +104,27 @@ func apiUpdateQuiz(w http.ResponseWriter, r *http.Request, s Session) {
 	}
 
 	var req struct {
-		Title      string         `json:"title"`
-		Topic      string         `json:"topic"`
-		Difficulty string         `json:"difficulty"`
-		IsPublic   bool           `json:"is_public"`
-		Questions  []QuizQuestion `json:"questions"`
+		Title      string `json:"title"`
+		Difficulty string `json:"difficulty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
 	req.Title = strings.TrimSpace(req.Title)
-	req.Topic = strings.TrimSpace(req.Topic)
-	if len(req.Title) < 2 || len(req.Title) > 120 || len(req.Topic) < 2 || len(req.Topic) > 120 {
-		writeJSONError(w, http.StatusBadRequest, "title and topic must be 2-120 characters")
+	if len(req.Title) < 2 || len(req.Title) > 120 {
+		writeJSONError(w, http.StatusBadRequest, "title must be 2-120 characters")
 		return
 	}
 	if req.Difficulty != "easy" && req.Difficulty != "hard" {
 		req.Difficulty = "medium"
 	}
 
-	tx, err := db.Begin()
-	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "database error")
-		return
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	pub := 0
-	if req.IsPublic {
-		pub = 1
-	}
-	if _, err := tx.Exec(
-		`UPDATE quizzes SET title = ?, topic = ?, difficulty = ?, is_public = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-		req.Title, req.Topic, req.Difficulty, pub, id,
+	if _, err := db.Exec(
+		`UPDATE quizzes SET title = ?, difficulty = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+		req.Title, req.Difficulty, id,
 	); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "failed to update quiz")
-		return
-	}
-
-	if len(req.Questions) > 0 {
-		if _, err := tx.Exec(`DELETE FROM quiz_questions WHERE quiz_id = ?`, id); err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "failed to replace questions")
-			return
-		}
-		for i, q := range req.Questions {
-			if strings.TrimSpace(q.Prompt) == "" || len(q.Options) != 4 || q.CorrectIndex == nil || *q.CorrectIndex < 0 || *q.CorrectIndex > 3 {
-				writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("question %d must have a prompt, 4 options, and correct_index 0-3", i+1))
-				return
-			}
-			optJSON, _ := json.Marshal(q.Options)
-			if _, err := tx.Exec(
-				`INSERT INTO quiz_questions (quiz_id, prompt, options_json, correct_index, explanation, position) VALUES (?, ?, ?, ?, ?, ?)`,
-				id, strings.TrimSpace(q.Prompt), string(optJSON), *q.CorrectIndex, strings.TrimSpace(q.Explanation), i,
-			); err != nil {
-				writeJSONError(w, http.StatusInternalServerError, "failed to save questions")
-				return
-			}
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "failed to save changes")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"message": "quiz updated"})
@@ -267,12 +189,7 @@ func apiSubmitAttempt(w http.ResponseWriter, r *http.Request, s Session) {
 		review[i] = reviewItem{IsCorrect: ok, CorrectIndex: corr, Explanation: qq.Explanation}
 	}
 
-	ansJSON, _ := json.Marshal(req.Answers)
-	_, _ = db.Exec(
-		`INSERT INTO quiz_attempts (quiz_id, user_id, score, total, answers_json) VALUES (?, ?, ?, ?, ?)`,
-		id, s.UserID, score, len(q.Questions), string(ansJSON),
-	)
-	writeJSON(w, http.StatusCreated, map[string]any{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"score":  score,
 		"total":  len(q.Questions),
 		"review": review,
@@ -284,7 +201,6 @@ func apiGenerateQuiz(w http.ResponseWriter, r *http.Request, s Session) {
 		Topic        string `json:"topic"`
 		Difficulty   string `json:"difficulty"`
 		NumQuestions int    `json:"num_questions"`
-		IsPublic     bool   `json:"is_public"`
 		Source       string `json:"source"`
 		Model        string `json:"model"`
 	}
@@ -327,7 +243,7 @@ func apiGenerateQuiz(w http.ResponseWriter, r *http.Request, s Session) {
 		title = req.Topic + " Quiz"
 	}
 
-	id, err := saveQuiz(s.UserID, title, req.Topic, req.Difficulty, "glm_ai", req.IsPublic, gen.Questions)
+	id, err := saveQuiz(s.UserID, title, req.Difficulty, gen.Questions)
 	if err != nil {
 		writeJSONError(w, http.StatusBadGateway, "AI returned unusable questions: "+err.Error())
 		return
@@ -335,20 +251,16 @@ func apiGenerateQuiz(w http.ResponseWriter, r *http.Request, s Session) {
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "title": title, "generated_by": by})
 }
 
-func saveQuiz(userID int64, title, topic, difficulty, source string, isPublic bool, questions []QuizQuestion) (int64, error) {
+func saveQuiz(userID int64, title, difficulty string, questions []QuizQuestion) (int64, error) {
 	tx, err := db.Begin()
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	pub := 0
-	if isPublic {
-		pub = 1
-	}
 	res, err := tx.Exec(
-		`INSERT INTO quizzes (user_id, title, topic, difficulty, source, is_public) VALUES (?, ?, ?, ?, ?, ?)`,
-		userID, title, topic, difficulty, source, pub,
+		`INSERT INTO quizzes (user_id, title, topic, difficulty) VALUES (?, ?, '', ?)`,
+		userID, title, difficulty,
 	)
 	if err != nil {
 		return 0, err
@@ -372,10 +284,8 @@ func saveQuiz(userID int64, title, topic, difficulty, source string, isPublic bo
 
 func loadQuiz(id int64) (*Quiz, error) {
 	var q Quiz
-	err := db.QueryRow(`
-		SELECT id, user_id, title, topic, difficulty, source
-		FROM quizzes WHERE id = ?`, id,
-	).Scan(&q.ID, &q.UserID, &q.Title, &q.Topic, &q.Difficulty, &q.Source)
+	err := db.QueryRow(`SELECT id, user_id, title, difficulty FROM quizzes WHERE id = ?`, id).
+		Scan(&q.ID, &q.UserID, &q.Title, &q.Difficulty)
 	if err != nil {
 		return nil, err
 	}

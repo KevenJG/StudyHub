@@ -17,7 +17,25 @@
 
 {{define "model_picker_script"}}
 <script>
+    const csrf = document.querySelector('meta[name="csrf-token"]').content;
     let aiModels = [];
+
+    async function api(method, url, body) {
+        const res = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        return data;
+    }
+
+    function show(text, ok) {
+        const box = document.getElementById("message");
+        box.textContent = text;
+        box.className = "alert " + (ok ? "alert-success" : "alert-danger");
+    }
 
     async function initModelPicker() {
         const srcSel = document.getElementById("ai-source");
