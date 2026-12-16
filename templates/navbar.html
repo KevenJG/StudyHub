@@ -1,0 +1,20 @@
+{{define "navbar"}}
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="/">StudyHub</a>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a href="/" class="btn {{if eq .Active "quizzes"}}btn-light{{else}}btn-outline-light{{end}} btn-sm">Quizzes</a>
+            <a href="/notes" class="btn {{if eq .Active "notes"}}btn-light{{else}}btn-outline-light{{end}} btn-sm">Notes</a>
+            <a href="/flashcards" class="btn {{if eq .Active "flashcards"}}btn-light{{else}}btn-outline-light{{end}} btn-sm">Flashcards</a>
+            {{if .User.IsAdmin}}
+                <a href="/users" class="btn {{if eq .Active "users"}}btn-light{{else}}btn-outline-light{{end}} btn-sm">Users</a>
+            {{end}}
+            <span class="text-white small ms-2">
+                {{.User.Username}}
+                <span class="badge bg-secondary">{{.User.Role}}</span>
+            </span>
+            <a href="/logout" class="btn btn-danger btn-sm">Logout</a>
+        </div>
+    </div>
+</nav>
+{{end}}

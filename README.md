@@ -51,7 +51,7 @@ If you skip this step, quiz generation falls back to keyless Kilo Gateway / OVH 
 3. Start StudyHub:
 
 ```bash
-go run ./cmd/server
+go run .
 ```
 
 Open `http://localhost:8090` in your browser. SQLite creates `studyhub.db` automatically on first run.

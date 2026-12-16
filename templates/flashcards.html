@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub - Flashcards</title>
+    <meta name="csrf-token" content="{{.User.CSRF}}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    {{template "navbar" .}}
+
+    <div class="container mt-4 mb-5">
+        <div id="message" class="alert d-none"></div>
+
+        <div class="row g-4">
+            <!-- Left: Generate Flashcards (matches school-app col-md-4 green card) -->
+            <div class="col-md-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">Generate AI Flashcards</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="gen-form">
+                            <div class="mb-3">
+                                <label for="topic" class="form-label">Topic</label>
+                                <input type="text" class="form-control" id="topic" placeholder="e.g. Machine Learning">
+                            </div>
+                            <div class="mb-3">
+                                <label for="material" class="form-label">Study Material (optional)</label>
+                                <textarea class="form-control" id="material" rows="4" placeholder="Paste notes here..."></textarea>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label for="count" class="form-label">Cards (5-30)</label>
+                                    <input type="number" class="form-control" id="count" min="5" max="30" value="10">
+                                </div>
+                                <div class="col-6">
+                                    <label for="difficulty" class="form-label">Difficulty</label>
+                                    <select class="form-select" id="difficulty">
+                                        <option value="easy">Easy</option>
+                                        <option value="medium" selected>Medium</option>
+                                        <option value="hard">Hard</option>
+                                    </select>
+                                </div>
+                            </div>
+                            {{template "model_picker"}}
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success" id="gen-btn">Generate Flashcards</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Decks Table + Study Card (matches school-app col-md-8 blue card) -->
+            <div class="col-md-8">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">My Flashcard Decks</h5>
+                        <button type="button" class="btn btn-light btn-sm" onclick="loadDecks()">Refresh</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Deck</th>
+                                        <th>Cards</th>
+                                        <th class="text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="deck-rows"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="study-card" class="card shadow-sm d-none">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0" id="study-title">Deck</h5>
+                        <button type="button" class="btn btn-outline-light btn-sm" onclick="document.getElementById('study-card').classList.add('d-none')">Close</button>
+                    </div>
+                    <div class="card-body text-center">
+                        <p class="small text-muted mb-2" id="study-progress"></p>
+                        <div class="p-4 border rounded bg-light mb-3" style="min-height: 150px; cursor: pointer;" onclick="flipCard()">
+                            <span class="badge bg-secondary mb-2" id="card-side">QUESTION</span>
+                            <h5 id="card-front"></h5>
+                            <p class="mb-0 d-none" id="card-back"></p>
+                            <p class="small text-muted mt-3 mb-0">Click card to flip</p>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="prevCard()">Previous</button>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="nextCard()">Next</button>
+                            </div>
+                            <div>
+                                <button type="button" class="btn btn-warning btn-sm" onclick="editDeck()">Edit</button>
+                                <button type="button" class="btn btn-danger btn-sm" onclick="deleteDeck()">Delete</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{template "model_picker_script"}}
+    <script>
+        const csrf = document.querySelector('meta[name="csrf-token"]').content;
+        let currentDeck = null;
+        let cardIdx = 0;
+        let revealed = false;
+
+        async function api(method, url, body) {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+                body: body ? JSON.stringify(body) : undefined,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+            return data;
+        }
+
+        function show(text, ok) {
+            const box = document.getElementById("message");
+            box.textContent = text;
+            box.className = "alert " + (ok ? "alert-success" : "alert-danger");
+        }
+
+        async function loadDecks() {
+            const data = await api("GET", "/api/flashcards");
+            const tbody = document.getElementById("deck-rows");
+            tbody.replaceChildren();
+            if (!data.decks.length) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 3; td.className = "text-center text-muted";
+                td.textContent = "No decks yet.";
+                tr.appendChild(td); tbody.appendChild(tr);
+                return;
+            }
+            for (const d of data.decks) {
+                const tr = document.createElement("tr");
+                const tdTitle = document.createElement("td");
+                const strong = document.createElement("strong"); strong.textContent = d.title;
+                const sub = document.createElement("div"); sub.className = "small text-muted";
+                sub.textContent = d.description || "";
+                tdTitle.append(strong, sub);
+
+                const tdCount = document.createElement("td"); tdCount.textContent = d.card_count;
+                const tdAct = document.createElement("td"); tdAct.className = "text-center";
+                const btn = document.createElement("button");
+                btn.className = "btn btn-primary btn-sm";
+                btn.textContent = "Study";
+                btn.onclick = () => openDeck(d.id);
+                tdAct.appendChild(btn);
+
+                tr.append(tdTitle, tdCount, tdAct);
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function openDeck(id) {
+            const data = await api("GET", "/api/flashcards/" + id);
+            currentDeck = data.deck;
+            cardIdx = 0;
+            document.getElementById("study-title").textContent = currentDeck.title;
+            document.getElementById("study-card").classList.remove("d-none");
+            renderCard();
+        }
+
+        function renderCard() {
+            const cards = currentDeck?.cards || [];
+            if (!cards.length) return;
+            revealed = false;
+            document.getElementById("study-progress").textContent = `Card ${cardIdx + 1} of ${cards.length}`;
+            document.getElementById("card-side").textContent = "QUESTION";
+            document.getElementById("card-front").textContent = cards[cardIdx].front;
+            document.getElementById("card-back").textContent = cards[cardIdx].back;
+            document.getElementById("card-back").classList.add("d-none");
+        }
+
+        function flipCard() {
+            revealed = !revealed;
+            document.getElementById("card-side").textContent = revealed ? "ANSWER" : "QUESTION";
+            document.getElementById("card-back").classList.toggle("d-none", !revealed);
+        }
+
+        function nextCard() {
+            if (!currentDeck?.cards?.length) return;
+            cardIdx = (cardIdx + 1) % currentDeck.cards.length;
+            renderCard();
+        }
+
+        function prevCard() {
+            if (!currentDeck?.cards?.length) return;
+            cardIdx = (cardIdx - 1 + currentDeck.cards.length) % currentDeck.cards.length;
+            renderCard();
+        }
+
+        async function editDeck() {
+            if (!currentDeck) return;
+            const title = prompt("Deck title:", currentDeck.title);
+            if (title === null || !title.trim()) return;
+            const description = prompt("Deck description:", currentDeck.description || "");
+            if (description === null) return;
+            try {
+                await api("PUT", "/api/flashcards/" + currentDeck.id, { title: title.trim(), description: description.trim(), cards: currentDeck.cards });
+                show("Deck updated.", true);
+                await loadDecks();
+                openDeck(currentDeck.id);
+            } catch (err) { show(err.message, false); }
+        }
+
+        async function deleteDeck() {
+            if (!currentDeck || !confirm("Delete this deck?")) return;
+            await api("DELETE", "/api/flashcards/" + currentDeck.id);
+            currentDeck = null;
+            document.getElementById("study-card").classList.add("d-none");
+            show("Deck deleted.", true);
+            loadDecks();
+        }
+
+        document.getElementById("gen-form").onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("gen-btn");
+            btn.disabled = true; btn.textContent = "Generating...";
+            try {
+                const { source, model } = getSelectedModel();
+                const res = await api("POST", "/api/flashcards/generate", {
+                    topic: document.getElementById("topic").value,
+                    material: document.getElementById("material").value,
+                    count: Number(document.getElementById("count").value),
+                    difficulty: document.getElementById("difficulty").value,
+                    source,
+                    model,
+                });
+                show(`Generated "${res.title}" (${res.generated_by})`, true);
+                await loadDecks();
+                openDeck(res.id);
+            } catch (err) {
+                show(err.message, false);
+            } finally {
+                btn.disabled = false; btn.textContent = "Generate Flashcards";
+            }
+        };
+
+        initModelPicker();
+        loadDecks();
+    </script>
+</body>
+</html>

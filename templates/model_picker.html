@@ -1,0 +1,56 @@
+{{define "model_picker"}}
+<div class="row g-2 mb-3">
+    <div class="col-6">
+        <label for="ai-source" class="form-label">Source</label>
+        <select class="form-select" id="ai-source">
+            <option value="">All sources</option>
+        </select>
+    </div>
+    <div class="col-6">
+        <label for="ai-model" class="form-label">Model</label>
+        <select class="form-select" id="ai-model">
+            <option value="auto">Auto</option>
+        </select>
+    </div>
+</div>
+{{end}}
+
+{{define "model_picker_script"}}
+<script>
+    let aiModels = [];
+
+    async function initModelPicker() {
+        const srcSel = document.getElementById("ai-source");
+        const modSel = document.getElementById("ai-model");
+        if (!srcSel || !modSel) return;
+
+        function renderModelOptions() {
+            const src = srcSel.value;
+            modSel.replaceChildren(new Option("Auto", "auto"));
+            aiModels
+                .filter(m => !src || m.source === src)
+                .forEach(m => modSel.add(new Option(`${m.id} (${m.source})`, m.source + "||" + m.id)));
+        }
+
+        srcSel.onchange = renderModelOptions;
+        try {
+            const data = await api("GET", "/api/models");
+            aiModels = data.models || [];
+            srcSel.replaceChildren(new Option("All sources", ""));
+            (data.sources || []).forEach(s => srcSel.add(new Option(s, s)));
+            renderModelOptions();
+        } catch (err) {
+            // Keep default All sources / Auto options if offline
+        }
+    }
+
+    function getSelectedModel() {
+        let source = document.getElementById("ai-source").value;
+        let model = document.getElementById("ai-model").value || "auto";
+        if (model.includes("||")) {
+            [source, model] = model.split("||");
+        }
+        return { source, model };
+    }
+</script>
+{{end}}

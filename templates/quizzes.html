@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub - Quizzes</title>
+    <meta name="csrf-token" content="{{.User.CSRF}}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    {{template "navbar" .}}
+
+    <div class="container mt-4 mb-5">
+        <div id="message" class="alert d-none"></div>
+
+        <div class="row g-4">
+            <!-- Left: Generate AI Quiz (matches school-app api.html col-md-4 green card) -->
+            <div class="col-md-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">Generate AI Quiz</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="gen-form">
+                            <div class="mb-3">
+                                <label for="topic" class="form-label">Topic</label>
+                                <input type="text" class="form-control" id="topic" placeholder="e.g. HTTP Security, Go Basics" required>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label for="difficulty" class="form-label">Difficulty</label>
+                                    <select class="form-select" id="difficulty">
+                                        <option value="easy">Easy</option>
+                                        <option value="medium" selected>Medium</option>
+                                        <option value="hard">Hard</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label for="count" class="form-label">Questions (1-10)</label>
+                                    <input type="number" class="form-control" id="count" min="1" max="10" value="5">
+                                </div>
+                            </div>
+                            {{template "model_picker"}}
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success" id="gen-btn">Generate Quiz</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Quizzes Table + Active Runner (matches school-app api.html col-md-8 blue card) -->
+            <div class="col-md-8">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Quizzes</h5>
+                        <button type="button" class="btn btn-light btn-sm" onclick="loadQuizzes()">Refresh</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Title</th>
+                                        <th>By</th>
+                                        <th>Difficulty</th>
+                                        <th>Qs</th>
+                                        <th class="text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="quiz-rows"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="runner-card" class="card shadow-sm d-none">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0" id="runner-title">Quiz</h5>
+                        <button type="button" class="btn btn-outline-light btn-sm" onclick="document.getElementById('runner-card').classList.add('d-none')">Close</button>
+                    </div>
+                    <div class="card-body">
+                        <form id="runner-form"></form>
+                        <div id="runner-result" class="mt-3"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{template "model_picker_script"}}
+    <script>
+        const csrf = document.querySelector('meta[name="csrf-token"]').content;
+        const meID = {{.User.UserID}};
+        const isAdmin = {{.User.IsAdmin}};
+        let activeQuiz = null;
+
+        async function api(method, url, body) {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+                body: body ? JSON.stringify(body) : undefined,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+            return data;
+        }
+
+        function show(text, ok) {
+            const box = document.getElementById("message");
+            box.textContent = text;
+            box.className = "alert " + (ok ? "alert-success" : "alert-danger");
+        }
+
+        async function loadQuizzes() {
+            const data = await api("GET", "/api/quizzes");
+            const tbody = document.getElementById("quiz-rows");
+            tbody.replaceChildren();
+            if (!data.quizzes.length) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 5; td.className = "text-center text-muted";
+                td.textContent = "No quizzes yet.";
+                tr.appendChild(td); tbody.appendChild(tr);
+                return;
+            }
+            for (const q of data.quizzes) {
+                const tr = document.createElement("tr");
+                const tdTitle = document.createElement("td");
+                tdTitle.textContent = q.title;
+                const tdBy = document.createElement("td"); tdBy.textContent = q.owner_username;
+
+                const tdDiff = document.createElement("td"); tdDiff.textContent = q.difficulty;
+                const tdCount = document.createElement("td"); tdCount.textContent = q.question_count;
+                const tdAct = document.createElement("td"); tdAct.className = "text-center text-nowrap";
+
+                const takeBtn = document.createElement("button");
+                takeBtn.className = "btn btn-primary btn-sm me-1";
+                takeBtn.textContent = "Take";
+                takeBtn.onclick = () => openQuiz(q.id);
+                tdAct.appendChild(takeBtn);
+
+                if (isAdmin || q.user_id === meID) {
+                    const editBtn = document.createElement("button");
+                    editBtn.className = "btn btn-warning btn-sm me-1";
+                    editBtn.textContent = "Edit";
+                    editBtn.onclick = async () => {
+                        const title = prompt("Quiz title:", q.title);
+                        if (title === null || !title.trim()) return;
+                        const diff = prompt("Difficulty (easy, medium, hard):", q.difficulty) || q.difficulty;
+                        try {
+                            await api("PUT", "/api/quizzes/" + q.id, {
+                                title: title.trim(),
+                                topic: q.topic || title.trim(),
+                                difficulty: diff.trim().toLowerCase(),
+                            });
+                            show("Quiz updated.", true);
+                            loadQuizzes();
+                        } catch (err) { show(err.message, false); }
+                    };
+                    tdAct.appendChild(editBtn);
+
+                    const delBtn = document.createElement("button");
+                    delBtn.className = "btn btn-danger btn-sm";
+                    delBtn.textContent = "Delete";
+                    delBtn.onclick = async () => {
+                        if (!confirm("Delete quiz?")) return;
+                        await api("DELETE", "/api/quizzes/" + q.id);
+                        show("Quiz deleted.", true);
+                        loadQuizzes();
+                    };
+                    tdAct.appendChild(delBtn);
+                }
+                tr.append(tdTitle, tdBy, tdDiff, tdCount, tdAct);
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function openQuiz(id) {
+            const data = await api("GET", "/api/quizzes/" + id);
+            activeQuiz = data.quiz;
+            document.getElementById("runner-title").textContent = activeQuiz.title;
+            document.getElementById("runner-result").replaceChildren();
+            const form = document.getElementById("runner-form");
+            form.replaceChildren();
+
+            activeQuiz.questions.forEach((q, qi) => {
+                const div = document.createElement("div");
+                div.className = "mb-3 pb-3 border-bottom";
+                const p = document.createElement("p");
+                p.className = "fw-semibold mb-2";
+                p.textContent = (qi + 1) + ". " + q.prompt;
+                div.appendChild(p);
+                q.options.forEach((opt, oi) => {
+                    const wrap = document.createElement("div");
+                    wrap.className = "form-check";
+                    const inp = document.createElement("input");
+                    inp.className = "form-check-input"; inp.type = "radio";
+                    inp.name = "q_" + qi; inp.value = oi; inp.required = true;
+                    inp.id = `q_${qi}_${oi}`;
+                    const lbl = document.createElement("label");
+                    lbl.className = "form-check-label"; lbl.htmlFor = inp.id;
+                    lbl.textContent = opt;
+                    wrap.append(inp, lbl);
+                    div.appendChild(wrap);
+                });
+                form.appendChild(div);
+            });
+
+            const submit = document.createElement("button");
+            submit.type = "submit"; submit.className = "btn btn-primary";
+            submit.textContent = "Check Answers";
+            form.appendChild(submit);
+            document.getElementById("runner-card").classList.remove("d-none");
+        }
+
+        document.getElementById("runner-form").onsubmit = async (e) => {
+            e.preventDefault();
+            const answers = activeQuiz.questions.map((_, qi) =>
+                Number(document.querySelector(`input[name="q_${qi}"]:checked`).value)
+            );
+            const res = await api("POST", `/api/quizzes/${activeQuiz.id}/attempt`, { answers });
+            const out = document.getElementById("runner-result");
+            out.replaceChildren();
+            const alert = document.createElement("div");
+            alert.className = "alert alert-info";
+            alert.textContent = `Score: ${res.score} / ${res.total}`;
+            out.appendChild(alert);
+            res.review.forEach((rv, i) => {
+                const p = document.createElement("p");
+                p.className = "small mb-1 " + (rv.is_correct ? "text-success" : "text-danger");
+                p.textContent = `Q${i + 1}: ${rv.is_correct ? "Correct" : "Incorrect (Option #" + (rv.correct_index + 1) + ")"} - ${rv.explanation}`;
+                out.appendChild(p);
+            });
+        };
+
+        document.getElementById("gen-form").onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("gen-btn");
+            btn.disabled = true; btn.textContent = "Generating...";
+            try {
+                const { source, model } = getSelectedModel();
+                const res = await api("POST", "/api/quizzes/generate", {
+                    topic: document.getElementById("topic").value,
+                    difficulty: document.getElementById("difficulty").value,
+                    num_questions: Number(document.getElementById("count").value),
+                    source, model,
+                });
+                show(`Generated "${res.title}" (${res.generated_by})`, true);
+                await loadQuizzes();
+                openQuiz(res.id);
+            } catch (err) {
+                show(err.message, false);
+            } finally {
+                btn.disabled = false; btn.textContent = "Generate Quiz";
+            }
+        };
+
+        initModelPicker();
+        loadQuizzes();
+    </script>
+</body>
+</html>

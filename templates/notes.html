@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub - Notes</title>
+    <meta name="csrf-token" content="{{.User.CSRF}}">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    {{template "navbar" .}}
+
+    <div class="container mt-4 mb-5">
+        <div id="message" class="alert d-none"></div>
+
+        <div class="row g-4">
+            <!-- Left: Upload File to AI Notes + Manual Note (matches school-app col-md-4) -->
+            <div class="col-md-4">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">Upload File to AI Notes</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="upload-form">
+                            <div class="mb-3">
+                                <label for="up-file" class="form-label">File (.pdf, .txt, .md, .csv)</label>
+                                <input type="file" class="form-control" id="up-file" accept=".txt,.md,.pdf,.csv,.json" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="up-title" class="form-label">Title (optional)</label>
+                                <input type="text" class="form-control" id="up-title" placeholder="Auto-generated if blank">
+                            </div>
+                            <div class="mb-3">
+                                <label for="up-prompt" class="form-label">Instructions (optional)</label>
+                                <input type="text" class="form-control" id="up-prompt" placeholder="Summarize key concepts">
+                            </div>
+                            {{template "model_picker"}}
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="up-public">
+                                <label class="form-check-label" for="up-public">Make note public</label>
+                            </div>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success" id="up-btn">Upload &amp; Generate Notes</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm">
+                    <div class="card-header bg-secondary text-white">
+                        <h5 class="mb-0">New Manual Note</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="manual-form">
+                            <div class="mb-3">
+                                <label for="man-title" class="form-label">Title</label>
+                                <input type="text" class="form-control" id="man-title" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="man-content" class="form-label">Content</label>
+                                <textarea class="form-control" id="man-content" rows="4" required></textarea>
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="man-public">
+                                <label class="form-check-label" for="man-public">Make note public</label>
+                            </div>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-secondary">Save Note</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Notes Table + Editor (matches school-app col-md-8) -->
+            <div class="col-md-8">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Notes</h5>
+                        <button type="button" class="btn btn-light btn-sm" onclick="loadNotes()">Refresh</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Title</th>
+                                        <th>By</th>
+                                        <th>Source</th>
+                                        <th class="text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="note-rows"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="editor-card" class="card shadow-sm d-none">
+                    <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Edit Note</h5>
+                        <button type="button" class="btn btn-dark btn-sm" onclick="document.getElementById('editor-card').classList.add('d-none')">Close</button>
+                    </div>
+                    <div class="card-body">
+                        <form id="edit-form" class="mb-3">
+                            <div class="mb-3">
+                                <label for="edit-title" class="form-label">Title</label>
+                                <input type="text" class="form-control" id="edit-title" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="edit-content" class="form-label">Content</label>
+                                <textarea class="form-control" id="edit-content" rows="10" required></textarea>
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="edit-public">
+                                <label class="form-check-label" for="edit-public">Make note public</label>
+                            </div>
+                            <button type="submit" class="btn btn-warning btn-sm">Update Note</button>
+                        </form>
+
+                        <hr>
+                        <h6>Edit with AI</h6>
+                        <div class="input-group mb-2">
+                            <input type="text" class="form-control" id="ai-prompt" placeholder="e.g. Summarize into bullet points">
+                            <button type="button" class="btn btn-success" id="ai-edit-btn" onclick="aiEditNote()">Ask AI</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{template "model_picker_script"}}
+    <script>
+        const csrf = document.querySelector('meta[name="csrf-token"]').content;
+        const meID = {{.User.UserID}};
+        const isAdmin = {{.User.IsAdmin}};
+        let activeNoteID = null;
+
+        async function api(method, url, body) {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+                body: body ? JSON.stringify(body) : undefined,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+            return data;
+        }
+
+        function show(text, ok) {
+            const box = document.getElementById("message");
+            box.textContent = text;
+            box.className = "alert " + (ok ? "alert-success" : "alert-danger");
+        }
+
+        async function loadNotes() {
+            const data = await api("GET", "/api/notes");
+            const tbody = document.getElementById("note-rows");
+            tbody.replaceChildren();
+            if (!data.notes.length) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 4; td.className = "text-center text-muted";
+                td.textContent = "No notes yet.";
+                tr.appendChild(td); tbody.appendChild(tr);
+                return;
+            }
+            for (const n of data.notes) {
+                const tr = document.createElement("tr");
+                const tdTitle = document.createElement("td");
+                tdTitle.textContent = n.title;
+                const tdBy = document.createElement("td"); tdBy.textContent = n.owner_username;
+
+                const tdSrc = document.createElement("td");
+                const badge = document.createElement("span");
+                badge.className = "badge " + (n.source_type === "manual" ? "bg-secondary" : "bg-info text-dark");
+                badge.textContent = n.source_type;
+                tdSrc.appendChild(badge);
+
+                const tdAct = document.createElement("td"); tdAct.className = "text-center text-nowrap";
+                const openBtn = document.createElement("button");
+                openBtn.className = "btn btn-primary btn-sm me-1";
+                openBtn.textContent = "Open";
+                openBtn.onclick = () => openNote(n.id);
+                tdAct.appendChild(openBtn);
+
+                if (isAdmin || n.user_id === meID) {
+                    const delBtn = document.createElement("button");
+                    delBtn.className = "btn btn-danger btn-sm";
+                    delBtn.textContent = "Delete";
+                    delBtn.onclick = async () => {
+                        if (!confirm("Delete note?")) return;
+                        await api("DELETE", "/api/notes/" + n.id);
+                        show("Note deleted.", true);
+                        loadNotes();
+                    };
+                    tdAct.appendChild(delBtn);
+                }
+                tr.append(tdTitle, tdBy, tdSrc, tdAct);
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function openNote(id) {
+            const data = await api("GET", "/api/notes/" + id);
+            const n = data.note;
+            activeNoteID = n.id;
+            document.getElementById("edit-title").value = n.title;
+            document.getElementById("edit-content").value = n.content;
+            document.getElementById("edit-public").checked = n.is_public;
+            document.getElementById("editor-card").classList.remove("d-none");
+        }
+
+        document.getElementById("edit-form").onsubmit = async (e) => {
+            e.preventDefault();
+            try {
+                await api("PUT", "/api/notes/" + activeNoteID, {
+                    title: document.getElementById("edit-title").value,
+                    content: document.getElementById("edit-content").value,
+                    is_public: document.getElementById("edit-public").checked,
+                });
+                show("Note saved.", true);
+                loadNotes();
+            } catch (err) { show(err.message, false); }
+        };
+
+        async function aiEditNote() {
+            const prompt = document.getElementById("ai-prompt").value.trim();
+            if (!prompt) return;
+            const btn = document.getElementById("ai-edit-btn");
+            btn.disabled = true; btn.textContent = "Editing...";
+            try {
+                const { source, model } = getSelectedModel();
+                const res = await api("POST", `/api/notes/${activeNoteID}/ai-edit`, {
+                    title: document.getElementById("edit-title").value,
+                    content: document.getElementById("edit-content").value,
+                    prompt,
+                    source,
+                    model,
+                });
+                document.getElementById("edit-title").value = res.title;
+                document.getElementById("edit-content").value = res.content;
+                show(`Updated by AI (${res.generated_by})`, true);
+                loadNotes();
+            } catch (err) {
+                show(err.message, false);
+            } finally {
+                btn.disabled = false; btn.textContent = "Ask AI";
+            }
+        }
+
+        document.getElementById("upload-form").onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("up-btn");
+            btn.disabled = true; btn.textContent = "Generating...";
+            try {
+                const { source, model } = getSelectedModel();
+                const fd = new FormData();
+                fd.append("file", document.getElementById("up-file").files[0]);
+                fd.append("title", document.getElementById("up-title").value);
+                fd.append("prompt", document.getElementById("up-prompt").value);
+                fd.append("source", source);
+                fd.append("model", model);
+                fd.append("is_public", document.getElementById("up-public").checked ? "true" : "false");
+                const res = await fetch("/api/notes/upload", {
+                    method: "POST",
+                    headers: { "X-CSRF-Token": csrf },
+                    body: fd,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+                show(`Generated "${data.title}" (${data.generated_by})`, true);
+                e.target.reset();
+                await loadNotes();
+                openNote(data.id);
+            } catch (err) {
+                show(err.message, false);
+            } finally {
+                btn.disabled = false; btn.textContent = "Upload & Generate Notes";
+            }
+        };
+
+        document.getElementById("manual-form").onsubmit = async (e) => {
+            e.preventDefault();
+            try {
+                await api("POST", "/api/notes", {
+                    title: document.getElementById("man-title").value,
+                    content: document.getElementById("man-content").value,
+                    is_public: document.getElementById("man-public").checked,
+                });
+                show("Note created.", true);
+                e.target.reset();
+                loadNotes();
+            } catch (err) { show(err.message, false); }
+        };
+
+        initModelPicker();
+        loadNotes();
+    </script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    {{template "navbar" .}}
+
+    <div class="container mt-4">
+        {{if .Message}}
+            <div class="alert {{if .Success}}alert-success{{else}}alert-danger{{end}}">{{.Message}}</div>
+        {{end}}
+
+        <div class="row g-4">
+            <!-- Add user form (directly from school-app users.html) -->
+            <div class="col-md-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">Add User</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="POST" action="/users">
+                            <input type="hidden" name="csrf" value="{{.User.CSRF}}">
+                            <input type="hidden" name="action" value="create">
+                            <div class="mb-3">
+                                <label for="username" class="form-label">Username</label>
+                                <input type="text" class="form-control" id="username" name="username" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="email" name="email" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="password" name="password" minlength="8" required>
+                            </div>
+                            <div class="mb-4">
+                                <label for="role" class="form-label">Role</label>
+                                <select class="form-select" id="role" name="role">
+                                    <option value="member">Member</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </div>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success">Save User</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User list (directly from school-app users.html) -->
+            <div class="col-md-8">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">User List</h5>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-bordered table-striped align-middle mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>No</th>
+                                    <th>Username</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th class="text-center">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{range $i, $u := .Users}}
+                                <tr>
+                                    <td>{{inc $i}}</td>
+                                    <td>
+                                        {{$u.Username}}
+                                        {{if eq $u.ID $.User.UserID}}<span class="badge bg-info">you</span>{{end}}
+                                    </td>
+                                    <td>{{$u.Email}}</td>
+                                    <td>
+                                        <span class="badge {{if eq $u.Role "admin"}}bg-danger{{else}}bg-secondary{{end}}">{{$u.Role}}</span>
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        <form method="POST" action="/users" class="d-inline">
+                                            <input type="hidden" name="csrf" value="{{$.User.CSRF}}">
+                                            <input type="hidden" name="action" value="role">
+                                            <input type="hidden" name="id" value="{{$u.ID}}">
+                                            {{if eq $u.Role "admin"}}
+                                                <input type="hidden" name="role" value="member">
+                                                <button type="submit" class="btn btn-warning btn-sm">Demote</button>
+                                            {{else}}
+                                                <input type="hidden" name="role" value="admin">
+                                                <button type="submit" class="btn btn-success btn-sm">Promote</button>
+                                            {{end}}
+                                        </form>
+                                    </td>
+                                </tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
