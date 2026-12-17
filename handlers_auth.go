@@ -38,8 +38,8 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	var username, role, hash string
 	err := db.QueryRow(
-		`SELECT id, username, role, password_hash FROM users WHERE username = ? OR email = ?`,
-		ident, strings.ToLower(ident),
+		`SELECT id, username, role, password_hash FROM users WHERE username = ?`,
+		ident,
 	).Scan(&id, &username, &role, &hash)
 
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
@@ -69,15 +69,10 @@ func registerHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	username := strings.TrimSpace(r.FormValue("username"))
-	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
 
 	if len(username) < 3 || len(username) > 32 {
 		_ = tpl.ExecuteTemplate(w, "register.html", map[string]any{"Error": "Username must be 3-32 characters."})
-		return
-	}
-	if !strings.Contains(email, "@") {
-		_ = tpl.ExecuteTemplate(w, "register.html", map[string]any{"Error": "Please enter a valid email address."})
 		return
 	}
 	if len(password) < 8 {
@@ -92,11 +87,11 @@ func registerHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, err = db.Exec(
-		`INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, 'member')`,
-		username, email, string(hash),
+		`INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'member')`,
+		username, string(hash),
 	)
 	if err != nil {
-		_ = tpl.ExecuteTemplate(w, "register.html", map[string]any{"Error": "Username or email is already taken."})
+		_ = tpl.ExecuteTemplate(w, "register.html", map[string]any{"Error": "Username is already taken."})
 		return
 	}
 
@@ -115,22 +110,21 @@ func usersPageHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	if r.Method == http.MethodPost {
 		if r.FormValue("action") == "create" {
 			username := strings.TrimSpace(r.FormValue("username"))
-			email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 			password := r.FormValue("password")
 			role := r.FormValue("role")
 			if role != "admin" {
 				role = "member"
 			}
-			if len(username) < 3 || !strings.Contains(email, "@") || len(password) < 8 {
-				msg = "Username (min 3), valid email, and password (min 8) are required."
+			if len(username) < 3 || len(password) < 8 {
+				msg = "Username (min 3) and password (min 8) are required."
 				success = false
 			} else {
 				hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 				if _, err := db.Exec(
-					`INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)`,
-					username, email, string(hash), role,
+					`INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)`,
+					username, string(hash), role,
 				); err != nil {
-					msg = "Username or email already exists."
+					msg = "Username already exists."
 					success = false
 				} else {
 					msg = "User added."
@@ -152,13 +146,11 @@ func usersPageHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	}
 
 	type userRow struct {
-		ID        int64
-		Username  string
-		Email     string
-		Role      string
-		CreatedAt string
+		ID       int64
+		Username string
+		Role     string
 	}
-	rows, err := db.Query(`SELECT id, username, email, role, created_at FROM users ORDER BY id ASC`)
+	rows, err := db.Query(`SELECT id, username, role FROM users ORDER BY id ASC`)
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
@@ -168,7 +160,7 @@ func usersPageHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	var users []userRow
 	for rows.Next() {
 		var u userRow
-		if rows.Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt) == nil {
+		if rows.Scan(&u.ID, &u.Username, &u.Role) == nil {
 			users = append(users, u)
 		}
 	}

@@ -30,10 +30,6 @@
                                 <input type="text" class="form-control" id="username" name="username" required>
                             </div>
                             <div class="mb-3">
-                                <label for="email" class="form-label">Email</label>
-                                <input type="email" class="form-control" id="email" name="email" required>
-                            </div>
-                            <div class="mb-3">
                                 <label for="password" class="form-label">Password</label>
                                 <input type="password" class="form-control" id="password" name="password" minlength="8" required>
                             </div>
@@ -64,7 +60,6 @@
                                 <tr>
                                     <th>No</th>
                                     <th>Username</th>
-                                    <th>Email</th>
                                     <th>Role</th>
                                     <th class="text-center">Action</th>
                                 </tr>
@@ -77,7 +72,6 @@
                                         {{$u.Username}}
                                         {{if eq $u.ID $.User.UserID}}<span class="badge bg-info">you</span>{{end}}
                                     </td>
-                                    <td>{{$u.Email}}</td>
                                     <td>
                                         <span class="badge {{if eq $u.Role "admin"}}bg-danger{{else}}bg-secondary{{end}}">{{$u.Role}}</span>
                                     </td>

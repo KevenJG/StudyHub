@@ -34,7 +34,6 @@ func createTables() error {
 CREATE TABLE IF NOT EXISTS users (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	username TEXT NOT NULL UNIQUE,
-	email TEXT NOT NULL UNIQUE,
 	password_hash TEXT NOT NULL,
 	role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -111,8 +110,8 @@ func seedDefaults() error {
 	memberHash, _ := bcrypt.GenerateFromPassword([]byte("Member123!"), bcrypt.DefaultCost)
 
 	res, err := db.Exec(
-		`INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)`,
-		"admin", "admin@studyhub.local", string(adminHash), "admin",
+		`INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)`,
+		"admin", string(adminHash), "admin",
 	)
 	if err != nil {
 		return err
@@ -120,8 +119,8 @@ func seedDefaults() error {
 	adminID, _ := res.LastInsertId()
 
 	_, err = db.Exec(
-		`INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)`,
-		"alice", "alice@studyhub.local", string(memberHash), "member",
+		`INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)`,
+		"alice", string(memberHash), "member",
 	)
 	if err != nil {
 		return err
